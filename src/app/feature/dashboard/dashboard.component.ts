@@ -16,20 +16,18 @@ import {
   provideCharts,
   withDefaultRegisterables,
 } from 'ng2-charts';
-import { ChartConfiguration, ChartData } from 'chart.js';
 
 import { BalanceComponent } from './components/balance/balance.component';
 import {
   EstimationComponent,
   MaterialProgress,
 } from './components/estimation/estimation.component';
-import { CurrentPurchaseComponent } from './components/current-purchase/current-purchase.component';
-import { PaymentBreakdownComponent } from './components/payment-breakdown/payment-breakdown.component';
-import { PurchaseDistributionComponent } from './components/purchase-distribution/purchase-distribution.component';
+import { BudgetComparisonComponent } from './components/budget-comparison/budget-comparison.component';
 import {
   DashboardActivity,
   RecentActivityComponent,
 } from './components/recent-activity/recent-activity.component';
+import { MaterialsOverviewComponent } from './components/materials-overview/materials-overview.component';
 
 @Component({
   selector: 'app-dashboard',
@@ -37,10 +35,9 @@ import {
   imports: [
     BalanceComponent,
     EstimationComponent,
-    CurrentPurchaseComponent,
-    PaymentBreakdownComponent,
-    PurchaseDistributionComponent,
+    BudgetComparisonComponent,
     RecentActivityComponent,
+    MaterialsOverviewComponent,
   ],
   providers: [provideCharts(withDefaultRegisterables())],
   templateUrl: './dashboard.component.html',
@@ -65,32 +62,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   contractorPaid: number = 0;
   materialTotal: number = 0;
   materialPaid: number = 0;
-
-  pieChartData: ChartData<'doughnut'> = {
-    labels: [],
-    datasets: [{ data: [] }],
-  };
-  pieChartOptions: ChartConfiguration['options'] = {
-    responsive: true,
-    maintainAspectRatio: false,
-    font: { family: "'IBM Plex Sans', sans-serif" },
-    plugins: {
-      legend: {
-        position: 'right',
-        labels: {
-          color: '#d4d4d8', // Tailwind neutral-300
-          font: { size: 11 },
-          boxWidth: 12,
-          padding: 15,
-        },
-      },
-      tooltip: {
-        callbacks: {
-          label: (context) => ` ₹${context.parsed.toLocaleString('en-IN')}`,
-        },
-      },
-    },
-  };
 
   constructor(
     private projectService: ProjectService,
@@ -145,7 +116,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         ) {
           this.contractorPaid += txn.amount || 0;
         } else {
-          // Otherwise, assume it was paid to a hardware store/builder for materials
+          // Otherwise, assume it was paid to a hardware store/retailer for materials
           this.materialPaid += txn.amount || 0;
         }
       });
@@ -180,32 +151,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.outstandingBalance = this.totalLiability - this.totalTransactions;
     this.isAdvance = this.outstandingBalance < 0;
 
-    const materialAgg = this.buildMaterialSummaries(materials);
-    if (materialAgg.length > 0) {
-      const tailwindColors = [
-        '#34d399',
-        '#60a5fa',
-        '#c084fc',
-        '#fb923c',
-        '#f87171',
-        '#facc15',
-        '#a3e635',
-      ];
-      this.pieChartData = {
-        labels: materialAgg.map((g) => g.name),
-        datasets: [
-          {
-            data: materialAgg.map((g) => g.totalPrice),
-            backgroundColor: tailwindColors,
-            borderWidth: 0,
-            hoverOffset: 6,
-          },
-        ],
-      };
-    } else {
-      this.pieChartData = { labels: [], datasets: [{ data: [] }] };
-    }
-
     const mappedMaterials = materials.map((material) => ({
       title: `Material: ${material.name}`,
       subtitle: `₹${material.totalPrice}`,
@@ -223,23 +168,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       .slice(0, 5);
 
     this.cdr.detectChanges();
-  }
-
-  private buildMaterialSummaries(
-    materials: Material[],
-  ): { name: string; totalPrice: number }[] {
-    const summaries = new Map<string, { name: string; totalPrice: number }>();
-    for (const material of materials) {
-      const summary = summaries.get(material.name) ?? {
-        name: material.name,
-        totalPrice: 0,
-      };
-      summary.totalPrice += material.totalPrice || 0;
-      summaries.set(material.name, summary);
-    }
-    return Array.from(summaries.values()).sort(
-      (a, b) => b.totalPrice - a.totalPrice,
-    );
   }
 
   private buildProgressData(

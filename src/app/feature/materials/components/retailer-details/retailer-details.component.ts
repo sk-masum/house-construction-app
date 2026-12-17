@@ -12,30 +12,30 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 
 @Component({
-  selector: 'app-builder-details',
+  selector: 'app-retailer-details',
   standalone: true,
   imports: [DatePipe, DecimalPipe, NzIconModule, NzPopconfirmModule],
-  templateUrl: './builder-details.component.html',
-  styleUrl: './builder-details.component.scss',
+  templateUrl: './retailer-details.component.html',
+  styleUrl: './retailer-details.component.scss',
 })
-export class BuilderDetailsComponent {
+export class RetailerDetailsComponent {
   materialService = inject(MaterialService);
   transactionService = inject(TransactionService);
 
-  @Input() builderDetailGroups: any[] = [];
-  @Input() builderName = '';
+  @Input() retailerDetailGroups: any[] = [];
+  @Input() retailerName = '';
 
   @Output() deleteMaterialEvent = new EventEmitter<number>();
   @Output() openDrawerEvent = new EventEmitter<Material>();
 
-  async shareBuilderLedger(builderName: string) {
-    // 1. Fetch both Materials and Ledger Payments for this specific builder
+  async shareRetailerLedger(retailerName: string) {
+    // 1. Fetch both Materials and Ledger Payments for this specific retailer
     const [materials, transactions] = await Promise.all([
       this.materialService.getFilteredMaterials({
-        builders: [builderName],
+        retailers: [retailerName],
       }),
       this.transactionService.getFilteredTransactions({
-        receivers: [builderName],
+        receivers: [retailerName],
       }),
     ]);
 
@@ -76,7 +76,7 @@ export class BuilderDetailsComponent {
 
     // Header Text
     doc.setFontSize(18);
-    doc.text(`Account Statement: ${builderName}`, 14, 20);
+    doc.text(`Account Statement: ${retailerName}`, 14, 20);
     doc.setFontSize(11);
     doc.setTextColor(100);
     doc.text(
@@ -108,7 +108,7 @@ export class BuilderDetailsComponent {
 
     // 7. Trigger Native iOS Share Sheet
     const pdfBlob = doc.output('blob');
-    const file = new File([pdfBlob], `${builderName}_Hisab.pdf`, {
+    const file = new File([pdfBlob], `${retailerName}_Hisab.pdf`, {
       type: 'application/pdf',
     });
 
@@ -116,15 +116,15 @@ export class BuilderDetailsComponent {
       try {
         await navigator.share({
           files: [file],
-          title: `${builderName} Ledger`,
-          text: `Here is the latest account statement (Hisab) for ${builderName}.`,
+          title: `${retailerName} Ledger`,
+          text: `Here is the latest account statement (Hisab) for ${retailerName}.`,
         });
       } catch (err) {
         console.error('User cancelled or share failed:', err);
       }
     } else {
       // Fallback for desktop browsers
-      doc.save(`${builderName}_Hisab.pdf`);
+      doc.save(`${retailerName}_Hisab.pdf`);
     }
   }
 

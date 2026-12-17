@@ -6,7 +6,7 @@ interface ReceiverSummary {
 
 interface ReceiverOption {
   name: string;
-  group: 'Builders' | 'Contractors' | 'Previous Receivers';
+  group: 'Retailers' | 'Contractors' | 'Previous Receivers';
 }
 
 export type { ReceiverSummary, ReceiverOption };

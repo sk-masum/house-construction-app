@@ -12,7 +12,7 @@ type BackupMaterial = Omit<Material, 'id' | 'projectId'>;
 type BackupTransaction = Omit<Transaction, 'id' | 'projectId'>;
 
 interface ProjectBackup {
-  formatVersion: 1;
+  formatVersion: 2;
   project: Project;
   estimations: BackupEstimation[];
   materials: BackupMaterial[];
@@ -91,7 +91,7 @@ export class BackupService {
     ]);
 
     return {
-      formatVersion: 1,
+      formatVersion: 2,
       project,
       estimations: estimations.map((estimation) => ({
         materialName: estimation.materialName,
@@ -106,7 +106,7 @@ export class BackupService {
         unitPrice: material.unitPrice,
         totalPrice: material.totalPrice,
         deliveryDate: material.deliveryDate,
-        builderName: material.builderName,
+        retailerName: material.retailerName,
         deliveryCharge: material.deliveryCharge,
       })),
       transactions: transactions.map((transaction) => ({
@@ -125,6 +125,7 @@ export class BackupService {
     return {
       name: requiredString(value, 'name'),
       contractorName: requiredString(value, 'contractorName'),
+      serviceProviderCategory: (value as any).serviceProviderCategory || 'General',
       serviceType: requiredString(value, 'serviceType'),
       serviceRate: requiredNumber(value, 'serviceRate'),
       serviceQty: requiredNumber(value, 'serviceQty'),
@@ -167,7 +168,10 @@ export class BackupService {
       unitPrice: requiredNumber(value, 'unitPrice'),
       totalPrice: requiredNumber(value, 'totalPrice'),
       deliveryDate: requiredDate(value, 'deliveryDate'),
-      builderName: requiredString(value, 'builderName'),
+      retailerName: requiredString(
+        value,
+        value['retailerName'] === undefined ? 'builderName' : 'retailerName',
+      ),
       deliveryCharge: optionalNumber(value, 'deliveryCharge'),
     };
   }
@@ -188,12 +192,16 @@ export class BackupService {
     if (!isRecord(value)) {
       throw new Error('Invalid backup file: expected a JSON object.');
     }
-    if (value['formatVersion'] !== undefined && value['formatVersion'] !== 1) {
+    if (
+      value['formatVersion'] !== undefined &&
+      value['formatVersion'] !== 1 &&
+      value['formatVersion'] !== 2
+    ) {
       throw new Error('Unsupported project backup version.');
     }
 
     return {
-      formatVersion: 1,
+      formatVersion: 2,
       project: this.parseProject(value['project'] ?? value['work']),
       estimations: this.parseRows(
         value['estimations'],

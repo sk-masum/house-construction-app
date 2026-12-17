@@ -1,0 +1,131 @@
+<!-- SECTION: MATERIALS OVERVIEW CHARTS -->
+<div class="mb-8">
+  <h2
+    class="text-sm font-bold text-purple-400 mb-6 uppercase tracking-wider flex items-center gap-2"
+  >
+    <span nz-icon nzType="shopping" class="text-base"></span>
+    Materials Overview
+  </h2>
+
+  @if (progressData && progressData.length > 0) {
+    <!-- Summary Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <!-- Total Materials & Completion -->
+      <div
+        class="bg-neutral-900 border border-neutral-800 rounded-2xl p-6 shadow-lg"
+      >
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Total Materials -->
+          <div>
+            <div
+              class="text-xs text-neutral-400 uppercase tracking-wide font-semibold mb-2"
+            >
+              Total Materials
+            </div>
+            <div class="text-3xl font-bold text-purple-400">
+              {{ totalMaterials }}
+            </div>
+            <div class="text-xs text-neutral-500 mt-1">Items tracked</div>
+          </div>
+
+          <!-- Overall Completion -->
+          <div>
+            <div
+              class="text-xs text-neutral-400 uppercase tracking-wide font-semibold mb-2"
+            >
+              Completion
+            </div>
+            <div class="text-3xl font-bold text-blue-400">
+              {{ completionPercentage }}%
+            </div>
+            <div class="text-xs text-neutral-500 mt-1">On average</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bars for Each Material -->
+    <div
+      class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 md:p-6 shadow-lg"
+    >
+      <h3 class="text-sm font-semibold text-white mb-4">Purchase Progress</h3>
+      <div class="space-y-4">
+        @for (material of progressData; track material.materialName) {
+          <div>
+            <!-- Material Header -->
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span
+                    nz-icon
+                    [nzType]="getStatusIcon(material.percent)"
+                    class="text-sm flex-shrink-0"
+                    [ngClass]="
+                      getProgressColor(material.percent).replace('bg-', 'text-')
+                    "
+                  ></span>
+                  <h4 class="text-sm font-semibold text-white truncate">
+                    {{ material.materialName }}
+                  </h4>
+                  @if (isOverPurchased(material)) {
+                    <span
+                      nz-icon
+                      nzType="warning"
+                      class="text-xs text-red-400 flex-shrink-0"
+                    ></span>
+                  }
+                </div>
+                <div
+                  [ngClass]="getQtyColor(material)"
+                  class="text-xs font-semibold ml-6"
+                >
+                  {{ material.actualQty | number: "1.0-0" }} /
+                  {{ material.estimatedQty | number: "1.0-0" }}
+                  {{ material.unit }}
+                </div>
+              </div>
+
+              <!-- Percentage Badge -->
+              <div
+                class="bg-neutral-800 rounded-lg px-3 py-1 text-center ml-2 flex-shrink-0"
+              >
+                <div
+                  class="text-sm font-bold"
+                  [ngClass]="
+                    getProgressColor(material.percent).replace('bg-', 'text-')
+                  "
+                >
+                  {{ material.percent }}%
+                </div>
+              </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="h-2 bg-neutral-800 rounded-full overflow-hidden">
+              <div
+                class="h-full transition-all duration-500"
+                [style.width.%]="material.percent"
+                [ngClass]="getProgressColor(material.percent)"
+              ></div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <!-- Empty State -->
+    <div
+      class="bg-neutral-900 border border-neutral-800 rounded-2xl p-12 shadow-lg text-center"
+    >
+      <span
+        nz-icon
+        nzType="shopping"
+        class="text-4xl text-neutral-600 mb-4 block"
+      ></span>
+      <p class="text-neutral-500 text-sm">No materials logged yet</p>
+      <p class="text-neutral-600 text-xs mt-2">
+        Start adding materials to see the overview
+      </p>
+    </div>
+  }
+</div>

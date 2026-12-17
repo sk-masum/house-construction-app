@@ -7,19 +7,14 @@ import {
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { BackupService } from '../../services/backup.service';
 import { ProjectService } from '../../services/project.service';
-import { MaterialService } from '../../services/material.service';
-import { MaterialManagerComponent } from '../material-manager/material-manager.component';
-import { DirectoryManagerComponent } from '../directory-manager/directory-manager.component';
-import { DirectoryKind } from '../../services/directory.service';
 import { SkSidebarMenu } from '@seakh/ui-angular';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-menu',
   standalone: true,
   imports: [
     NzIconModule,
-    MaterialManagerComponent,
-    DirectoryManagerComponent,
     SkSidebarMenu,
   ],
   templateUrl: './menu.component.html',
@@ -27,45 +22,44 @@ import { SkSidebarMenu } from '@seakh/ui-angular';
 })
 export class MenuComponent {
   isMenuOpen = false;
-  isPriceDrawerVisible = false;
-  isDirectoryDrawerVisible = false;
-  directoryKind: DirectoryKind = 'builders';
-  isLoadingMaterials = false;
   isExporting = false;
   isImporting = false;
-  dynamicMaterialOptions: string[] = [];
-  dynamicPriceDefaults: Record<string, number> = {};
 
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
 
   constructor(
     private projectService: ProjectService,
     private backupService: BackupService,
-    private materialService: MaterialService,
     private cdr: ChangeDetectorRef,
+    private router: Router,
   ) {}
 
   get menuItems() {
-    const isBusy =
-      this.isImporting || this.isExporting || this.isLoadingMaterials;
+    const isBusy = this.isImporting || this.isExporting;
 
     return [
       {
+        id: 'dashboard',
+        label: 'Dashboard',
+        description: 'Project overview',
+        disabled: isBusy,
+      },
+      {
         id: 'materials',
-        label: this.isLoadingMaterials ? 'Loading...' : 'Materials',
+        label: 'Master Prices',
         description: 'Materials & default prices',
         disabled: isBusy,
       },
       {
-        id: 'builders',
-        label: 'Builders',
-        description: 'Builders & delivery charges',
+        id: 'retailers',
+        label: 'Retailers',
+        description: 'Retailers & delivery charges',
         disabled: isBusy,
       },
       {
         id: 'contractors',
-        label: 'Contractors',
-        description: 'Contractors & square-foot rates',
+        label: 'Service Providers',
+        description: 'Service providers & square-foot rates',
         disabled: isBusy,
       },
     ];
@@ -79,14 +73,17 @@ export class MenuComponent {
     this.isMenuOpen = false;
 
     switch (event.detail.id) {
-      case 'materials':
-        this.openMaterialManager();
+      case 'dashboard':
+        void this.router.navigateByUrl('/dashboard');
         break;
-      case 'builders':
-        this.openDirectoryManager('builders');
+      case 'materials':
+        void this.router.navigateByUrl('/master-prices');
+        break;
+      case 'retailers':
+        void this.router.navigateByUrl('/retailers');
         break;
       case 'contractors':
-        this.openDirectoryManager('contractors');
+        void this.router.navigateByUrl('/service-providers');
         break;
     }
   }
@@ -137,34 +134,5 @@ export class MenuComponent {
       this.isImporting = false;
       this.cdr.markForCheck();
     }
-  }
-
-  async loadMasterData() {
-    this.dynamicPriceDefaults =
-      await this.materialService.getMaterialDefaults();
-    this.dynamicMaterialOptions = Object.keys(this.dynamicPriceDefaults);
-    this.cdr.markForCheck();
-  }
-
-  async openMaterialManager() {
-    if (this.isLoadingMaterials) return;
-    this.isLoadingMaterials = true;
-    try {
-      await this.loadMasterData();
-      this.isMenuOpen = false;
-      this.isPriceDrawerVisible = true;
-    } catch (error) {
-      console.error('Failed to load material prices', error);
-      alert('Failed to load material prices. Please try again.');
-    } finally {
-      this.isLoadingMaterials = false;
-      this.cdr.markForCheck();
-    }
-  }
-
-  openDirectoryManager(kind: DirectoryKind) {
-    this.directoryKind = kind;
-    this.isMenuOpen = false;
-    this.isDirectoryDrawerVisible = true;
   }
 }

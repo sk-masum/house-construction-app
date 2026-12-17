@@ -1,0 +1,161 @@
+<div class="px-4 pt-4 pb-10">
+  <app-page-header
+    title="Master Prices"
+    [disabled]="isLoading || loadFailed || isSaving"
+    (buttonClick)="openAddDrawer()"
+  ></app-page-header>
+
+  @if (error && !isAddDrawerVisible) {
+    <p role="alert" class="text-sm text-red-400 mb-4">{{ error }}</p>
+  }
+  @if (success) {
+    <p role="status" class="text-sm text-emerald-400 mb-4">{{ success }}</p>
+  }
+
+  @if (isLoading) {
+    <div
+      class="flex justify-center items-center py-20"
+      role="status"
+      aria-label="Loading master prices"
+    >
+      <nz-spin nzSimple nzSize="large"></nz-spin>
+    </div>
+  } @else if (loadFailed) {
+    <button type="button" class="theme-action-button" (click)="loadPrices()">
+      Retry
+    </button>
+  } @else {
+    <form (ngSubmit)="saveUpdatedPrices()" novalidate>
+      <fieldset [disabled]="isSaving" class="border-0 p-0 m-0 min-w-0">
+        <section aria-label="Material prices">
+          <div class="flex justify-end mb-3">
+            <span
+              class="shrink-0 rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300"
+            >
+              {{ prices.length }}
+              {{ prices.length === 1 ? "material" : "materials" }}
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            @for (material of prices; track material.name) {
+              <div
+                class="surface-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 border border-emerald-400/20 text-lg font-bold text-emerald-300"
+                  >
+                    {{ material.name.charAt(0).toUpperCase() }}
+                  </span>
+                  <div class="min-w-0">
+                    <p
+                      class="text-[10px] uppercase tracking-wider text-neutral-400 m-0 mb-1"
+                    >
+                      Material
+                    </p>
+                    <h2
+                      class="text-base font-semibold text-white m-0 break-words"
+                    >
+                      {{ material.name }}
+                    </h2>
+                  </div>
+                </div>
+                <label class="block w-36 max-w-full">
+                  <span
+                    class="block text-[10px] uppercase tracking-wider text-neutral-400 mb-1"
+                    >Default price (₹)</span
+                  >
+                  <input
+                    type="number"
+                    [name]="'price-' + material.name"
+                    [attr.aria-label]="'Default price for ' + material.name"
+                    [(ngModel)]="material.price"
+                    min="0"
+                    step="any"
+                    required
+                    class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 text-white rounded-lg text-base focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                  />
+                </label>
+              </div>
+            } @empty {
+              <div class="surface-card rounded-2xl p-6 text-center">
+                <p class="text-sm text-neutral-400 m-0">
+                  No material prices yet. Use Add to create one.
+                </p>
+              </div>
+            }
+          </div>
+        </section>
+
+        <button
+          type="submit"
+          class="theme-action-button w-full mt-6"
+          [disabled]="isSaving"
+        >
+          {{ isSaving ? "Saving..." : "Save Global Prices" }}
+        </button>
+      </fieldset>
+    </form>
+  }
+
+  <nz-drawer
+    [nzVisible]="isAddDrawerVisible"
+    nzPlacement="bottom"
+    nzTitle="Add Material"
+    nzHeight="auto"
+    [nzClosable]="!isSaving"
+    [nzMaskClosable]="!isSaving"
+    [nzKeyboard]="!isSaving"
+    (nzOnClose)="closeAddDrawer()"
+  >
+    <ng-container *nzDrawerContent>
+      @if (error) {
+        <p role="alert" class="text-sm text-red-400 mb-4">{{ error }}</p>
+      }
+      <form class="relative" (ngSubmit)="addMaterial()" novalidate>
+        <fieldset [disabled]="isSaving" class="border-0 p-0 m-0 min-w-0">
+          <label class="block text-sm font-medium text-white mb-4">
+            <span class="block mb-2"
+              >Material name <span class="text-red-500">*</span></span
+            >
+            <input
+              type="text"
+              name="newMaterialName"
+              [(ngModel)]="newMaterialName"
+              placeholder="e.g. Paint"
+              required
+              class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 text-white rounded-lg text-base focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            />
+          </label>
+          <label class="block text-sm font-medium text-white mb-6">
+            <span class="block mb-2"
+              >Default price (₹) <span class="text-red-500">*</span></span
+            >
+            <input
+              type="number"
+              name="newMaterialPrice"
+              [(ngModel)]="newMaterialPrice"
+              min="0"
+              step="any"
+              placeholder="0"
+              required
+              class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 text-white rounded-lg text-base focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+            />
+            <span class="block text-xs text-neutral-400 mt-1"
+              >Enter a price greater than zero.</span
+            >
+          </label>
+          <button
+            type="submit"
+            class="theme-action-button mt-4 sticky bottom-4 block w-full"
+            [disabled]="isSaving"
+          >
+            {{ isSaving ? "Saving..." : "Add Material" }}
+          </button>
+        </fieldset>
+      </form>
+    </ng-container>
+  </nz-drawer>
+</div>

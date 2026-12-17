@@ -17,10 +17,50 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'master-prices',
+    data: { hideBottomDock: true },
+    loadComponent: () =>
+      import('./feature/master-prices/material-manager.component').then(
+        (m) => m.MaterialManagerComponent,
+      ),
+  },
+  {
     path: 'transactions',
     loadComponent: () =>
       import('./feature/transactions/transactions.component').then(
         (m) => m.TransactionsComponent,
+      ),
+  },
+  {
+    path: 'retailers',
+    data: { hideBottomDock: true },
+    loadComponent: () =>
+      import('./feature/retailers/retailers.component').then(
+        (m) => m.RetailersComponent,
+      ),
+  },
+  {
+    path: 'details/:id',
+    data: { hideBottomDock: true },
+    loadComponent: () =>
+      import('./feature/retailers/retailer-page.component').then(
+        (m) => m.RetailerPageComponent,
+      ),
+  },
+  {
+    path: 'service-providers',
+    data: { hideBottomDock: true },
+    loadComponent: () =>
+      import('./feature/service-providers/service-providers.component').then(
+        (m) => m.ServiceProvidersComponent,
+      ),
+  },
+  {
+    path: 'service-providers/details/:id',
+    data: { hideBottomDock: true },
+    loadComponent: () =>
+      import('./feature/service-providers/provider-detail.component').then(
+        (m) => m.ProviderDetailComponent,
       ),
   },
   {

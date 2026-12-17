@@ -15,7 +15,8 @@
       <span
         class="bg-neutral-700 text-neutral-300 text-xs px-2 py-1 rounded-md"
       >
-        + ₹{{ item.deliveryCharge | number: "1.0-0" }} Del.
+        + @if (isDeliveryPerUnit(item.name)) { {{ item.qty }} × }
+        ₹{{ item.deliveryCharge | number: "1.0-0" }} Del.
       </span>
     }
   </div>
@@ -27,9 +28,9 @@
       </p>
     </div>
     <div class="text-right">
-      <p class="text-[10px] text-neutral-500 uppercase m-0 mb-1">Builder</p>
+      <p class="text-[10px] text-neutral-500 uppercase m-0 mb-1">Retailer</p>
       <p class="text-sm text-neutral-200 m-0 truncate max-w-[120px]">
-        {{ item.builderName }}
+        {{ item.retailerName }}
       </p>
     </div>
   </div>

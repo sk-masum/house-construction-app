@@ -1,12 +1,12 @@
 <div class="flex flex-col gap-3">
-  @if (builderGroups.length === 0) {
+  @if (retailerGroups.length === 0) {
     <div class="text-center text-neutral-500 mt-10">
-      <p>No builders found.</p>
+      <p>No retailers found.</p>
     </div>
   }
-  @for (group of builderGroups; track group.name) {
+  @for (group of retailerGroups; track group.name) {
     <div
-      (click)="openDetail(group.name, 'builder')"
+      (click)="openDetail(group.name, 'retailer')"
       class="bg-neutral-800 p-4 rounded-xl border border-neutral-700 shadow-sm flex flex-col active:bg-neutral-700 transition-colors cursor-pointer"
     >
       <div class="flex justify-between items-start mb-3">

@@ -1,22 +1,23 @@
-@if (isLoading) {
-  <div class="flex justify-center items-center py-20">
-    <nz-spin nzSimple nzSize="large"></nz-spin>
-  </div>
-} @else {
-  <div class="px-4 pt-4">
-    <app-page-header
-      title="Materials"
-      (buttonClick)="openDrawer()"
-    ></app-page-header>
+<div class="px-4 pt-4">
+  <app-page-header
+    title="Materials"
+    (buttonClick)="openDrawer()"
+  ></app-page-header>
 
-    <!-- View Switcher (Using Centralized TabSwitcherComponent) -->
-    <app-tab-switcher
-      [tabs]="tabs"
-      [activeValue]="activeView"
-      (onTabChange)="onTabChange($event)"
-      class="mb-6"
-    ></app-tab-switcher>
+  <!-- View Switcher (Using Centralized TabSwitcherComponent) -->
+  <app-tab-switcher
+    [tabs]="tabs"
+    [activeValue]="activeView"
+    (onTabChange)="onTabChange($event)"
+    class="mb-6"
+  ></app-tab-switcher>
 
+  <!-- LOADER - Shows only for content area -->
+  @if (isLoading) {
+    <div class="flex justify-center items-center py-20">
+      <nz-spin nzSimple nzSize="large"></nz-spin>
+    </div>
+  } @else {
     <!-- VIEW 1: BY DATE (Grouped List) -->
     @if (activeView === "date") {
       <app-date-view
@@ -33,13 +34,14 @@
       ></app-material-view>
     }
 
-    <!-- VIEW 3: BY BUILDER (List Summary) -->
-    @if (activeView === "builder") {
-      <app-builder-view
-        [builderGroups]="builderGroups"
+    <!-- VIEW 3: BY RETAILER (List Summary) -->
+    @if (activeView === "retailer") {
+      <app-retailer-view
+        [retailerGroups]="retailerGroups"
         (openDetailEvent)="openDetail($event.name, $event.type)"
-      ></app-builder-view>
+      ></app-retailer-view>
     }
+  }
 
     <!-- DRILL-DOWN DETAIL DRAWER (Slides from Right) -->
     <nz-drawer
@@ -51,14 +53,14 @@
     >
       <ng-container *nzDrawerContent>
         <div class="flex flex-col gap-4 pb-10">
-          @if (activeView === "builder") {
-            <app-builder-details
-              [builderName]="detailTitle"
-              [builderDetailGroups]="builderDetailGroups"
+          @if (activeView === "retailer" || activeView === "material") {
+            <app-retailer-details
+              [retailerName]="detailTitle"
+              [retailerDetailGroups]="retailerDetailGroups"
               (openDrawerEvent)="openDrawer($event)"
               (deleteMaterialEvent)="deleteMaterial($event)"
-            ></app-builder-details>
-          } @else {
+            ></app-retailer-details>
+          } @else if (activeView === "date") {
             @for (item of detailItems; track item.id) {
               <!-- Reusable Item Card template (minimal for detail view) -->
               <ng-container
@@ -86,7 +88,7 @@
           [materialForm]="materialForm"
           [dynamicMaterialOptions]="dynamicMaterialOptions"
           [dynamicPriceDefaults]="dynamicPriceDefaults"
-          [builderOptions]="builderOptions"
+          [retailerOptions]="retailerOptions"
           (submitFormEvent)="submitForm()"
         ></app-material-form>
       </ng-container>
@@ -102,4 +104,3 @@
       />
     </ng-template>
   </div>
-}

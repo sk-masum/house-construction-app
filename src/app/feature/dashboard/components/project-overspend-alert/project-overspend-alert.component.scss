@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+/* Smooth bar animation */
+div[style*="width"] {
+  transition: width 0.5s ease-out;
+}

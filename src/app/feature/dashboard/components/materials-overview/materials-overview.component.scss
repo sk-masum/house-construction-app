@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+/* Smooth animations for progress bars */
+.h-full {
+  &.bg-emerald-500 {
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+  }
+
+  &.bg-blue-500 {
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+  }
+
+  &.bg-yellow-500 {
+    box-shadow: 0 0 10px rgba(234, 179, 8, 0.3);
+  }
+
+  &.bg-orange-500 {
+    box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
+  }
+
+  &.bg-red-500 {
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+  }
+}

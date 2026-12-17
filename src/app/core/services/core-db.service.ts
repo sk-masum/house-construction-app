@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import { createClient, Client, Transaction } from '@libsql/client/web';
 import { environment } from '../../../environments/environment';
+import { migrateDirectoryCategories } from './directory-category-migration';
+import { migrateRetailers } from './retailer-migration';
+import { migrateDirectoryIds } from './directory-id-migration';
 
 @Injectable({ providedIn: 'root' })
 export class CoreDbService {
@@ -28,24 +31,29 @@ export class CoreDbService {
   }
 
   private async createTables() {
+    await migrateRetailers(this.db);
     const schema = `
       CREATE TABLE IF NOT EXISTS material_defaults (name TEXT PRIMARY KEY, price REAL);
 
       CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY);
 
-      CREATE TABLE IF NOT EXISTS builders (
+      CREATE TABLE IF NOT EXISTS retailers (
         name TEXT PRIMARY KEY,
-        deliveryCharge REAL NOT NULL DEFAULT 0 CHECK(deliveryCharge >= 0)
+        category TEXT NOT NULL DEFAULT 'General',
+        deliveryCharge REAL NOT NULL DEFAULT 0 CHECK(deliveryCharge >= 0),
+        phone TEXT
       );
 
       CREATE TABLE IF NOT EXISTS contractors (
         name TEXT PRIMARY KEY,
-        sqftRate REAL NOT NULL DEFAULT 0 CHECK(sqftRate >= 0)
+        category TEXT NOT NULL DEFAULT 'General',
+        sqftRate REAL NOT NULL DEFAULT 0 CHECK(sqftRate >= 0),
+        phone TEXT
       );
       
       CREATE TABLE IF NOT EXISTS materials (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, qty REAL, unitPrice REAL, totalPrice REAL,
-        deliveryDate TEXT, builderName TEXT, deliveryCharge REAL DEFAULT 0, projectId INTEGER DEFAULT NULL
+        deliveryDate TEXT, retailerName TEXT, deliveryCharge REAL DEFAULT 0, projectId INTEGER DEFAULT NULL
       );
       
       CREATE TABLE IF NOT EXISTS transactions (
@@ -57,7 +65,7 @@ export class CoreDbService {
       );
       
       CREATE TABLE IF NOT EXISTS projects (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contractorName TEXT, serviceType TEXT, serviceRate REAL, serviceQty REAL, totalServiceCharge REAL
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contractorName TEXT, serviceProviderCategory TEXT DEFAULT 'General', serviceType TEXT, serviceRate REAL, serviceQty REAL, totalServiceCharge REAL
       );
       
       CREATE TABLE IF NOT EXISTS project_estimations (
@@ -67,20 +75,24 @@ export class CoreDbService {
     `;
     await this.db.executeMultiple(schema);
 
+    await migrateDirectoryIds(this.db);
+    await migrateDirectoryCategories(this.db);
+
     const needsDirectorySeed = `NOT EXISTS (
       SELECT 1 FROM app_migrations WHERE name = 'directory-defaults-v1'
     )`;
+
     await this.db.batch([`
-      INSERT OR IGNORE INTO builders (name, deliveryCharge)
+      INSERT OR IGNORE INTO retailers (name, deliveryCharge)
       SELECT column1, column2 FROM (VALUES ('SS', 160), ('Nice', 150), ('KGN', 300))
       WHERE ${needsDirectorySeed}
     `, `
-      INSERT OR IGNORE INTO builders (name, deliveryCharge)
-      SELECT DISTINCT TRIM(builderName), 0 FROM materials
-      WHERE TRIM(COALESCE(builderName, '')) <> '' AND ${needsDirectorySeed}
+      INSERT OR IGNORE INTO retailers (name, deliveryCharge)
+      SELECT DISTINCT TRIM(retailerName), 0 FROM materials
+      WHERE TRIM(COALESCE(retailerName, '')) <> '' AND ${needsDirectorySeed}
     `, `
-      INSERT OR IGNORE INTO contractors (name, sqftRate)
-      SELECT DISTINCT TRIM(p.contractorName),
+      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
+      SELECT DISTINCT TRIM(p.contractorName), 'General',
         COALESCE((
           SELECT serviceRate FROM projects latest
           WHERE TRIM(latest.contractorName) = TRIM(p.contractorName)
@@ -90,12 +102,12 @@ export class CoreDbService {
       FROM projects p
       WHERE TRIM(COALESCE(p.contractorName, '')) <> '' AND ${needsDirectorySeed}
     `, `
-      INSERT OR IGNORE INTO contractors (name, sqftRate)
-      SELECT DISTINCT TRIM(contractorName), 0 FROM contractor_bills
+      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
+      SELECT DISTINCT TRIM(contractorName), 'General', 0 FROM contractor_bills
       WHERE TRIM(COALESCE(contractorName, '')) <> '' AND ${needsDirectorySeed}
     `, `
-      INSERT OR IGNORE INTO contractors (name, sqftRate)
-      SELECT 'Sukhchand', 0 WHERE ${needsDirectorySeed}
+      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
+      SELECT 'Sukhchand', 'General', 0 WHERE ${needsDirectorySeed}
     `, `
       INSERT OR IGNORE INTO app_migrations (name) VALUES ('directory-defaults-v1')
     `], 'write');

@@ -11,13 +11,13 @@ export interface Material {
   unitPrice: number;
   totalPrice: number;
   deliveryDate: string | Date;
-  builderName: string;
+  retailerName: string;
   deliveryCharge: number;
 }
 
 export interface MaterialFilters {
   materials?: string[];
-  builders?: string[];
+  retailers?: string[];
   startDate?: string;
   endDate?: string;
   sortOrder?: 'asc' | 'desc';
@@ -47,14 +47,14 @@ export class MaterialService {
 
   async addMaterial(mat: Material): Promise<void> {
     await this.coreDb.run(
-      `INSERT INTO materials (name, qty, unitPrice, totalPrice, deliveryDate, builderName, deliveryCharge, projectId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO materials (name, qty, unitPrice, totalPrice, deliveryDate, retailerName, deliveryCharge, projectId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         mat.name,
         mat.qty,
         mat.unitPrice,
         mat.totalPrice,
         new Date(mat.deliveryDate).toISOString(),
-        mat.builderName,
+        mat.retailerName,
         mat.deliveryCharge || 0,
         mat.projectId || null,
       ],
@@ -63,14 +63,14 @@ export class MaterialService {
 
   async updateMaterial(mat: Material): Promise<void> {
     await this.coreDb.run(
-      `UPDATE materials SET name=?, qty=?, unitPrice=?, totalPrice=?, deliveryDate=?, builderName=?, deliveryCharge=?, projectId=? WHERE id=?`,
+      `UPDATE materials SET name=?, qty=?, unitPrice=?, totalPrice=?, deliveryDate=?, retailerName=?, deliveryCharge=?, projectId=? WHERE id=?`,
       [
         mat.name,
         mat.qty,
         mat.unitPrice,
         mat.totalPrice,
         new Date(mat.deliveryDate).toISOString(),
-        mat.builderName,
+        mat.retailerName,
         mat.deliveryCharge || 0,
         mat.projectId || null,
         mat.id,
@@ -98,9 +98,9 @@ export class MaterialService {
       where += ` AND name IN (${filters.materials.map(() => '?').join(',')})`;
       args.push(...filters.materials);
     }
-    if (filters.builders?.length) {
-      where += ` AND builderName IN (${filters.builders.map(() => '?').join(',')})`;
-      args.push(...filters.builders);
+    if (filters.retailers?.length) {
+      where += ` AND retailerName IN (${filters.retailers.map(() => '?').join(',')})`;
+      args.push(...filters.retailers);
     }
     if (filters.startDate && filters.endDate) {
       where += ` AND deliveryDate >= ? AND deliveryDate <= ?`;
@@ -132,6 +132,14 @@ export class MaterialService {
   async saveMaterialDefault(name: string, price: number): Promise<void> {
     await this.coreDb.run(
       'INSERT OR REPLACE INTO material_defaults (name, price) VALUES (?, ?)',
+      [name, price],
+    );
+    this.materialDefaultsChanged$.next();
+  }
+
+  async addMaterialDefault(name: string, price: number): Promise<void> {
+    await this.coreDb.run(
+      'INSERT INTO material_defaults (name, price) VALUES (?, ?)',
       [name, price],
     );
     this.materialDefaultsChanged$.next();

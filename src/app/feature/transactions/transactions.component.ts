@@ -5,6 +5,8 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ProjectService } from '../../core/services/project.service';
 import { DirectoryService } from '../../core/services/directory.service';
+import { RetailerService } from '../../core/services/retailer.service';
+import { ServiceProviderService } from '../../core/services/service-provider.service';
 import {
   Transaction,
   TransactionFilters,
@@ -74,6 +76,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     private transactionService: TransactionService,
     private directoryService: DirectoryService,
     private cdr: ChangeDetectorRef,
+    private retailerService: RetailerService,
+    private serviceProviderService: ServiceProviderService,
   ) {}
 
   ngOnInit(): void {
@@ -110,15 +114,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   private async loadReceiverOptions() {
     try {
-      const [builders, contractors] = await Promise.all([
-        this.directoryService.getEntries('builders'),
-        this.directoryService.getEntries('contractors'),
+      const [retailers, contractors] = await Promise.all([
+        this.retailerService.getEntries(),
+        this.serviceProviderService.getEntries(),
       ]);
       this.directoryReceivers = [
-        ...builders.map(
-          (builder): ReceiverOption => ({
-            name: builder.name,
-            group: 'Builders',
+        ...retailers.map(
+          (retailer): ReceiverOption => ({
+            name: retailer.name,
+            group: 'Retailers',
           }),
         ),
         ...contractors.map(

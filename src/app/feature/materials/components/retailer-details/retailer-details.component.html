@@ -8,14 +8,14 @@
     <h3 class="text-white font-bold m-0 text-sm">Account Statement</h3>
   </div>
   <button
-    (click)="shareBuilderLedger(builderName)"
+    (click)="shareRetailerLedger(retailerName)"
     class="theme-action-button border-none shadow-md flex items-center gap-2"
   >
     <span nz-icon nzType="share-alt"></span> Share Hisab
   </button>
 </div>
-<!-- NEW: Grouped Log View for Builders -->
-@for (group of builderDetailGroups; track group.materialName) {
+<!-- NEW: Grouped Log View for Retailers -->
+@for (group of retailerDetailGroups; track group.materialName) {
   <div class="mb-4">
     <!-- Category Header -->
     <div
@@ -24,12 +24,18 @@
       <h3 class="text-lg font-bold text-emerald-400 m-0">
         {{ group.materialName }}
       </h3>
-      <p class="text-[10px] text-neutral-400 m-0 uppercase tracking-wider">
-        Total:
-        <span class="text-white font-semibold text-sm"
-          >₹{{ group.totalPrice | number: "1.0-0" }}</span
-        >
-      </p>
+      <div class="flex gap-4 text-[10px] text-neutral-400 uppercase tracking-wider">
+        <p class="m-0">
+          Total:
+          <span class="text-white font-semibold text-sm">{{ group.totalQty }} units</span>
+        </p>
+        <p class="m-0">
+          Cost:
+          <span class="text-white font-semibold text-sm"
+            >₹{{ group.totalPrice | number: "1.0-0" }}</span
+          >
+        </p>
+      </div>
     </div>
 
     <!-- Chronological Logs -->

@@ -23,6 +23,7 @@ import {
 } from '../../core/services/project.service';
 import { MaterialService } from '../../core/services/material.service';
 import { DirectoryService } from '../../core/services/directory.service';
+import { ServiceProviderService } from '../../core/services/service-provider.service';
 
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -84,6 +85,7 @@ export class WorksComponent implements OnInit, OnDestroy {
     private projectService: ProjectService,
     private materialService: MaterialService,
     private directoryService: DirectoryService,
+    private serviceProviderService: ServiceProviderService,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -117,6 +119,7 @@ export class WorksComponent implements OnInit, OnDestroy {
       id: [null],
       name: [null, Validators.required],
       contractorName: [null, Validators.required],
+      serviceProviderCategory: ['General', Validators.required],
       serviceType: ['Sq Ft', Validators.required],
       serviceRate: [0, Validators.required],
       serviceQty: [1, Validators.required],
@@ -178,7 +181,7 @@ export class WorksComponent implements OnInit, OnDestroy {
 
   async loadContractorDefaults() {
     try {
-      const contractors = await this.directoryService.getEntries('contractors');
+      const contractors = await this.serviceProviderService.getEntries();
       this.contractorOptions = contractors.map((contractor) => contractor.name);
       this.contractorRates = Object.fromEntries(
         contractors.map((contractor) => [

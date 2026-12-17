@@ -22,14 +22,17 @@
   <h3 class="text-lg font-bold text-emerald-400 m-0 mb-1">
     {{ project.name }}
   </h3>
+  <p class="text-sm text-neutral-400 m-0 mb-1">
+    Service Provider: <span class="text-white">{{ project.contractorName }}</span>
+  </p>
   <p class="text-sm text-neutral-400 m-0 mb-3">
-    Contractor: <span class="text-white">{{ project.contractorName }}</span>
+    Category: <span class="text-emerald-400 font-semibold">{{ project.serviceProviderCategory || 'General' }}</span>
   </p>
 
   <div class="pt-3 border-t border-neutral-700 mt-2">
     <div class="flex justify-between items-center mb-2">
       <span class="text-xs text-neutral-400"
-        >Contractor Fee ({{ project.serviceQty }}
+        >Service Fee ({{ project.serviceQty }}
         {{ project.serviceType }})</span
       >
       <span class="text-sm font-semibold text-white"

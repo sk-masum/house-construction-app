@@ -1,82 +1,63 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  EventEmitter,
-  Input,
-  OnChanges,
-  Output,
-  SimpleChanges,
-  ViewChild,
-} from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { ChangeDetectorRef, Component, Directive, Input, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { TextfieldComponent } from '../../../shared/components/textfield/textfield.component';
-import {
-  DirectoryEntry,
-  DirectoryKind,
-  DirectoryService,
-} from '../../services/directory.service';
+import { DirectoryEntry, DirectoryKind, DirectoryOperations } from '../../services/directory.service';
 
-@Component({
-  selector: 'app-directory-manager',
-  standalone: true,
-  imports: [DecimalPipe, FormsModule, NzDrawerModule, NzPopconfirmModule, TextfieldComponent],
-  templateUrl: './directory-manager.component.html',
-})
-export class DirectoryManagerComponent implements OnChanges {
-  @Input({ required: true }) kind!: DirectoryKind;
-  @Input() visible = false;
-  @Output() visibleChange = new EventEmitter<boolean>();
+const RETAILER_TYPES: readonly string[] = [
+  'General', 'Builders', 'Electric', 'Hardware', 'Marbles', 'Paint',
+  'Plumbing', 'Sanitaryware', 'Steel', 'Tiles', 'Timber',
+];
+
+@Directive()
+export abstract class DirectoryListing implements OnInit, OnDestroy {
+  abstract readonly kind: DirectoryKind;
+  protected abstract readonly detailsPath: string;
+  protected abstract readonly directoryService: DirectoryOperations;
+
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly router = inject(Router);
+  private loadRequest = 0;
 
   entries: DirectoryEntry[] = [];
   newName = '';
+  newCategory = '';
+  isCustomRetailerType = false;
+  newPhone = '';
   newRate = 0;
   editingName: string | null = null;
   isLoading = false;
   isSaving = false;
+  isEditorVisible = false;
   loadFailed = false;
   error = '';
   success = '';
-  private loadRequest = 0;
-  @ViewChild('entryEditor') private entryEditor?: ElementRef<HTMLElement>;
 
   get title(): string {
-    return this.kind === 'builders' ? 'Builders' : 'Contractors';
+    return this.kind === 'retailers' ? 'Retailers' : 'Service Providers';
   }
 
-  get rateLabel(): string {
-    return this.kind === 'builders'
-      ? 'Default delivery charge (₹)'
-      : 'Default sqft rate (₹ / sqft)';
+  ngOnInit() {
+    void this.loadEntries();
   }
 
-  constructor(
-    private directoryService: DirectoryService,
-    private cdr: ChangeDetectorRef,
-  ) {}
-
-  ngOnChanges(changes: SimpleChanges) {
-    if (this.visible && (changes['visible'] || changes['kind'])) {
-      void this.loadEntries();
-    }
+  ngOnDestroy() {
+    this.loadRequest++;
   }
 
   async loadEntries() {
     const request = ++this.loadRequest;
-    const kind = this.kind;
     this.isLoading = true;
     this.loadFailed = false;
     this.error = '';
     this.success = '';
     this.entries = [];
     try {
-      const entries = await this.directoryService.getEntries(kind);
+      const entries = await this.directoryService.getEntries();
       if (request === this.loadRequest) this.entries = entries;
     } catch (error) {
-      console.error(`Failed to load ${kind}`, error);
+      console.error(`Failed to load ${this.kind}`, error);
       if (request === this.loadRequest) {
         this.loadFailed = true;
         this.error = `Could not load ${this.title.toLowerCase()}. Please retry.`;
@@ -89,31 +70,51 @@ export class DirectoryManagerComponent implements OnChanges {
     }
   }
 
-  close() {
-    if (this.isSaving) return;
-    this.loadRequest++;
-    this.visible = false;
-    this.visibleChange.emit(false);
-    this.newName = '';
-    this.newRate = 0;
-    this.editingName = null;
-    this.error = '';
+  openEditor() {
+    if (this.isLoading || this.loadFailed || this.isSaving) return;
+    this.cancelEdit();
+    this.newCategory = 'General';
     this.success = '';
+    this.isEditorVisible = true;
+  }
+
+  openEntry(entry: DirectoryEntry) {
+    if (typeof entry.id !== 'number' || !Number.isSafeInteger(entry.id) || entry.id < 1) {
+      this.error = `Could not open ${this.kind === 'retailers' ? 'retailer' : 'service provider'}: its ID is unavailable. Please reload the list.`;
+      return;
+    }
+    void this.router.navigate([this.detailsPath, entry.id]);
   }
 
   editEntry(entry: DirectoryEntry) {
     this.editingName = entry.name;
     this.newName = entry.name;
+    this.newCategory = entry.category || 'General';
+    this.isCustomRetailerType =
+      this.kind === 'retailers' && !RETAILER_TYPES.includes(this.newCategory);
+    this.newPhone = entry.phone ?? '';
     this.newRate = entry.defaultRate;
     this.error = '';
     this.success = '';
-    this.entryEditor?.nativeElement.scrollIntoView({ block: 'nearest' });
-    this.entryEditor?.nativeElement.querySelector('input')?.focus({ preventScroll: true });
+    this.isEditorVisible = true;
+  }
+
+  closeEditor() {
+    if (!this.isSaving) this.cancelEdit();
+  }
+
+  selectRetailerType(type: string | null) {
+    this.isCustomRetailerType = type === null;
+    this.newCategory = type ?? '';
   }
 
   cancelEdit() {
+    this.isEditorVisible = false;
     this.editingName = null;
     this.newName = '';
+    this.newCategory = '';
+    this.isCustomRetailerType = false;
+    this.newPhone = '';
     this.newRate = 0;
     this.error = '';
   }
@@ -124,7 +125,7 @@ export class DirectoryManagerComponent implements OnChanges {
     this.error = '';
     this.success = '';
     try {
-      await this.directoryService.deleteEntry(this.kind, entry.name);
+      await this.directoryService.deleteEntry(entry.name);
       this.entries = this.entries.filter((item) => item.name !== entry.name);
       if (this.editingName === entry.name) this.cancelEdit();
       this.success = `${entry.name} deleted. Historical records were kept.`;
@@ -141,12 +142,20 @@ export class DirectoryManagerComponent implements OnChanges {
     if (this.isSaving || this.isLoading) return;
     this.error = '';
     this.success = '';
+    if (this.kind === 'retailers' && this.isCustomRetailerType && !this.newCategory.trim()) {
+      this.error = 'Enter a custom retailer type.';
+      return;
+    }
     this.isSaving = true;
     try {
       const previousName = this.editingName;
       const saved = await this.directoryService.saveEntry(
-        this.kind,
-        { name: this.newName, defaultRate: this.newRate },
+        {
+          name: this.newName,
+          category: this.newCategory,
+          phone: this.newPhone,
+          defaultRate: this.newRate,
+        },
         previousName,
       );
       this.entries = [
@@ -164,5 +173,26 @@ export class DirectoryManagerComponent implements OnChanges {
       this.isSaving = false;
       this.cdr.markForCheck();
     }
+  }
+}
+
+@Component({
+  selector: 'app-directory-editor',
+  standalone: true,
+  imports: [FormsModule, NzDrawerModule, TextfieldComponent],
+  templateUrl: './directory-manager.component.html',
+})
+export class DirectoryEditorComponent {
+  @Input({ required: true }) listing!: DirectoryListing;
+
+  readonly RETAILER_TYPES = RETAILER_TYPES;
+  readonly CONTRACTOR_CATEGORIES = [
+    'Carpenter', 'Electrician', 'Mason', 'Painter', 'Plumber', 'Tiler', 'Welder', 'General',
+  ];
+
+  get rateLabel(): string {
+    return this.listing.kind === 'retailers'
+      ? 'Default delivery charge (₹)'
+      : 'Default sqft rate (₹ / sqft)';
   }
 }

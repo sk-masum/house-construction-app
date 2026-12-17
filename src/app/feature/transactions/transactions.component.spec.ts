@@ -4,6 +4,8 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
 import { ProjectService } from '../../core/services/project.service';
 import { DirectoryService } from '../../core/services/directory.service';
+import { RetailerService } from '../../core/services/retailer.service';
+import { ServiceProviderService } from '../../core/services/service-provider.service';
 import {
   Transaction,
   TransactionService,
@@ -44,9 +46,10 @@ describe('TransactionsComponent', () => {
           provide: DirectoryService,
           useValue: {
             entriesChanged$: new Subject(),
-            getEntries: jasmine.createSpy().and.resolveTo([]),
           },
         },
+        { provide: RetailerService, useValue: { getEntries: jasmine.createSpy().and.resolveTo([]) } },
+        { provide: ServiceProviderService, useValue: { getEntries: jasmine.createSpy().and.resolveTo([]) } },
       ],
     }).compileComponents();
 

@@ -20,6 +20,16 @@ import { DecimalPipe } from '@angular/common';
 })
 export class ContractDetailsFormComponent {
   readonly SERVICE_TYPES = ['Sq Ft', 'Lump Sum', 'Daily Rate'];
+  readonly SERVICE_PROVIDER_CATEGORIES = [
+    'Carpenter',
+    'Electrician',
+    'Mason',
+    'Painter',
+    'Plumber',
+    'Tiler',
+    'Welder',
+    'General',
+  ];
 
   @Input({ required: true }) projectForm!: FormGroup;
   @Input({ required: true }) contractorOptions: string[] = [];

@@ -6,9 +6,10 @@ import {
   inject,
 } from '@angular/core';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
-import { BuilderViewComponent } from './components/builder-view/builder-view.component';
+import { RetailerViewComponent } from './components/retailer-view/retailer-view.component';
 import { ProjectService } from '../../core/services/project.service';
 import { DirectoryService } from '../../core/services/directory.service';
+import { RetailerService } from '../../core/services/retailer.service';
 import { MaterialCardComponent } from './components/material-card/material-card.component';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -30,11 +31,12 @@ import {
   TransactionService,
 } from '../../core/services/transaction.service';
 import { MaterialFormComponent } from './components/material-form/material-form.component';
-import { BuilderDetailsComponent } from './components/builder-details/builder-details.component';
+import { RetailerDetailsComponent } from './components/retailer-details/retailer-details.component';
 import {
   MaterialSummary,
-  BuilderSummary,
+  RetailerSummary,
   MaterialViewType,
+  isDeliveryPerUnit,
 } from './models/material.model';
 import { MaterialViewComponent } from './components/material-view/material-view.component';
 import { DateViewComponent } from './components/date-view/date-view.component';
@@ -44,10 +46,10 @@ import { DateViewComponent } from './components/date-view/date-view.component';
   standalone: true,
   imports: [
     TabSwitcherComponent,
-    BuilderViewComponent,
+    RetailerViewComponent,
     MaterialCardComponent,
     MaterialFormComponent,
-    BuilderDetailsComponent,
+    RetailerDetailsComponent,
     MaterialViewComponent,
     DateViewComponent,
     PageHeaderComponent,
@@ -62,16 +64,17 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   private materialService = inject(MaterialService);
   private transactionService = inject(TransactionService);
   private directoryService = inject(DirectoryService);
+  private retailerService = inject(RetailerService);
   private workSub!: Subscription;
   private materialDefaultsSub!: Subscription;
   private directorySub!: Subscription;
-  builderOptions: string[] = [];
+  retailerOptions: string[] = [];
   deliveryDefaults: Record<string, number> = {};
 
   readonly tabs: TabConfig[] = [
     { label: 'By Date', value: 'date' },
     { label: 'By Material', value: 'material' },
-    { label: 'By Builder', value: 'builder' },
+    { label: 'By Retailer', value: 'retailer' },
   ];
 
   dateGroups: any[] = [];
@@ -86,20 +89,20 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   filterForm!: FormGroup;
 
   // View & Data States
-  activeView: 'date' | 'material' | 'builder' = 'date';
+  activeView: 'date' | 'material' | 'retailer' = 'date';
   // rawMaterials: Material[] = [];
   displayMaterials: Material[] = [];
   sortOrder: 'desc' | 'asc' = 'desc';
 
   // Aggregated Groups
   materialGroups: MaterialSummary[] = [];
-  builderGroups: BuilderSummary[] = [];
+  retailerGroups: RetailerSummary[] = [];
 
   // Drill-Down Detail State
   isDetailVisible = false;
   detailTitle = '';
   detailItems: Material[] = [];
-  builderDetailGroups: any[] = [];
+  retailerDetailGroups: any[] = [];
   currentSqlFilters: MaterialFilters = {};
 
   private formSub!: Subscription;
@@ -118,26 +121,26 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       );
     this.directorySub = this.directoryService.entriesChanged$.subscribe(
       async ({ kind, previousName, name }) => {
-        if (kind !== 'builders') return;
+        if (kind !== 'retailers') return;
         if (previousName && name) {
-          if (this.materialForm.get('builderName')?.value === previousName) {
+          if (this.materialForm.get('retailerName')?.value === previousName) {
             this.materialForm.patchValue(
-              { builderName: name },
+              { retailerName: name },
               { emitEvent: false },
             );
           }
-          const builders: string[] =
-            this.filterForm.get('builders')?.value || [];
+          const retailers: string[] =
+            this.filterForm.get('retailers')?.value || [];
           this.filterForm.patchValue(
             {
-              builders: builders.map((builder) =>
-                builder === previousName ? name : builder,
+              retailers: retailers.map((retailer) =>
+                retailer === previousName ? name : retailer,
               ),
             },
             { emitEvent: false },
           );
           if (
-            this.activeView === 'builder' &&
+            this.activeView === 'retailer' &&
             this.detailTitle === previousName
           ) {
             this.detailTitle = name;
@@ -145,10 +148,10 @@ export class MaterialsComponent implements OnInit, OnDestroy {
           await this.loadMaterials();
           if (this.isDetailVisible) await this.updateDetailView();
         }
-        await this.loadBuilderDefaults();
+        await this.loadRetailerDefaults();
       },
     );
-    await Promise.all([this.loadMasterData(), this.loadBuilderDefaults()]);
+    await Promise.all([this.loadMasterData(), this.loadRetailerDefaults()]);
     this.workSub = this.projectService.activeProjectId$.subscribe(async () => {
       await this.loadMaterials();
     });
@@ -165,17 +168,17 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  async loadBuilderDefaults() {
+  async loadRetailerDefaults() {
     try {
-      const builders = await this.directoryService.getEntries('builders');
-      this.builderOptions = builders.map((builder) => builder.name);
+      const retailers = await this.retailerService.getEntries();
+      this.retailerOptions = retailers.map((retailer) => retailer.name);
       this.deliveryDefaults = Object.fromEntries(
-        builders.map((builder) => [builder.name, builder.defaultRate]),
+        retailers.map((retailer) => [retailer.name, retailer.defaultRate]),
       );
       this.cdr.markForCheck();
     } catch (error) {
-      console.error('Failed to load builders', error);
-      alert('Failed to load builders. Please reopen Materials to retry.');
+      console.error('Failed to load retailers', error);
+      alert('Failed to load retailers. Please reopen Materials to retry.');
     }
   }
 
@@ -187,33 +190,22 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       unitPrice: [0, [Validators.required, Validators.min(0)]],
       totalPrice: [{ value: 0, disabled: true }],
       deliveryDate: [new Date(), [Validators.required]],
-      builderName: [null, [Validators.required]],
+      retailerName: [null, [Validators.required]],
       deliveryCharge: [0, [Validators.required, Validators.min(0)]],
     });
 
-    this.materialForm
-      .get('qty')
-      ?.valueChanges.subscribe(() => this.calculateTotal());
-    this.materialForm
-      .get('unitPrice')
-      ?.valueChanges.subscribe(() => this.calculateTotal());
-    this.materialForm
-      .get('deliveryCharge')
-      ?.valueChanges.subscribe(() => this.calculateTotal());
-
     this.filterForm = this.fb.group({
       materials: [[]],
-      builders: [[]],
+      retailers: [[]],
       dateRange: [[]],
     });
 
-    // Auto-fill delivery charge based on selected builder
-    this.materialForm.get('builderName')?.valueChanges.subscribe((builder) => {
-      if (builder && this.deliveryDefaults[builder] !== undefined) {
-        // Update the charge (which automatically triggers calculateTotal via the subscription above)
+    // Auto-fill delivery charge based on selected retailer
+    this.materialForm.get('retailerName')?.valueChanges.subscribe((retailer) => {
+      if (retailer && this.deliveryDefaults[retailer] !== undefined) {
         this.materialForm.patchValue(
-          { deliveryCharge: this.deliveryDefaults[builder] },
-          { emitEvent: true }, // Ensure calculateTotal fires
+          { deliveryCharge: this.deliveryDefaults[retailer] },
+          { emitEvent: true },
         );
       }
     });
@@ -237,10 +229,10 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     const qty = this.materialForm.get('qty')?.value || 0;
     const price = this.materialForm.get('unitPrice')?.value || 0;
     const delivery = this.materialForm.get('deliveryCharge')?.value || 0;
+    const name = this.materialForm.get('name')?.value;
 
-    // Total = (Qty * Price) + Delivery Charge
     this.materialForm.patchValue(
-      { totalPrice: qty * price + delivery },
+      { totalPrice: qty * price + (isDeliveryPerUnit(name) ? qty * delivery : delivery) },
       { emitEvent: false },
     );
   }
@@ -257,7 +249,7 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
     this.currentSqlFilters = {
       materials: formVals.materials || [],
-      builders: formVals.builders || [],
+      retailers: formVals.retailers || [],
       startDate: formVals.dateRange?.[0]
         ? new Date(
             new Date(formVals.dateRange[0]).setHours(0, 0, 0, 0),
@@ -278,7 +270,7 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       ]);
 
       this.displayMaterials = display;
-      this.builderGroups = this.buildBuilderSummaries(display, transactions);
+      this.retailerGroups = this.buildRetailerSummaries(display, transactions);
       this.materialGroups = this.buildMaterialSummaries(display);
       this.buildDateGroups();
     } finally {
@@ -294,9 +286,11 @@ export class MaterialsComponent implements OnInit, OnDestroy {
         name: material.name,
         count: 0,
         totalPrice: 0,
+        totalQty: 0,
       };
       group.count += 1;
       group.totalPrice += material.totalPrice || 0;
+      group.totalQty += material.qty || 0;
       groups.set(material.name, group);
     }
     return Array.from(groups.values()).sort(
@@ -304,23 +298,23 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     );
   }
 
-  private buildBuilderSummaries(
+  private buildRetailerSummaries(
     materials: Material[],
     transactions: Transaction[],
-  ): BuilderSummary[] {
-    const paymentsByBuilder = new Map<string, number>();
+  ): RetailerSummary[] {
+    const paymentsByRetailer = new Map<string, number>();
     for (const transaction of transactions) {
-      paymentsByBuilder.set(
+      paymentsByRetailer.set(
         transaction.receiver,
-        (paymentsByBuilder.get(transaction.receiver) ?? 0) +
+        (paymentsByRetailer.get(transaction.receiver) ?? 0) +
           (transaction.amount || 0),
       );
     }
 
-    const groups = new Map<string, BuilderSummary>();
+    const groups = new Map<string, RetailerSummary>();
     for (const material of materials) {
-      const group = groups.get(material.builderName) ?? {
-        name: material.builderName,
+      const group = groups.get(material.retailerName) ?? {
+        name: material.retailerName,
         count: 0,
         totalPrice: 0,
         totalPaid: 0,
@@ -328,11 +322,11 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       };
       group.count += 1;
       group.totalPrice += material.totalPrice || 0;
-      groups.set(material.builderName, group);
+      groups.set(material.retailerName, group);
     }
 
     for (const group of groups.values()) {
-      group.totalPaid = paymentsByBuilder.get(group.name) ?? 0;
+      group.totalPaid = paymentsByRetailer.get(group.name) ?? 0;
       group.dueAmount = group.totalPrice - group.totalPaid;
     }
     return Array.from(groups.values()).sort(
@@ -362,12 +356,12 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   // --- View Navigation & Drill Down ---
-  setView(view: 'date' | 'material' | 'builder') {
+  setView(view: 'date' | 'material' | 'retailer') {
     this.activeView = view;
   }
 
   onTabChange(value: string) {
-    this.setView(value as 'date' | 'material' | 'builder');
+    this.setView(value as 'date' | 'material' | 'retailer');
   }
 
   async openDetail(title: string, type: MaterialViewType) {
@@ -378,7 +372,7 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
     // Create a specific filter object for this drill-down
     const drillDownFilters = { ...this.currentSqlFilters };
-    if (type === 'builder') drillDownFilters.builders = [title];
+    if (type === 'retailer') drillDownFilters.retailers = [title];
     if (type === 'material') drillDownFilters.materials = [title];
 
     this.detailItems =
@@ -402,6 +396,7 @@ export class MaterialsComponent implements OnInit, OnDestroy {
         },
         { emitEvent: false },
       );
+      this.calculateTotal();
     } else {
       this.materialForm.reset({
         qty: 1,
@@ -418,16 +413,12 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
   async submitForm() {
     if (this.materialForm.valid) {
+      this.calculateTotal();
       const formValue = this.materialForm.getRawValue();
-
-      const qty = formValue.qty || 0;
-      const price = formValue.unitPrice || 0;
-      const delivery = formValue.deliveryCharge || 0;
 
       // 1. BULLETPROOF OBJECT CREATION: Bypass Angular form restrictions
       const materialToSave = {
         ...formValue,
-        totalPrice: qty * price + delivery,
         projectId: this.projectService.activeProjectId$.value || null, // Safely inject the context
       };
 
@@ -472,8 +463,8 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     // Create a specific filter object for this drill-down
     const drillDownFilters = { ...this.currentSqlFilters };
 
-    if (this.activeView === 'builder') {
-      drillDownFilters.builders = [this.detailTitle];
+    if (this.activeView === 'retailer') {
+      drillDownFilters.retailers = [this.detailTitle];
     } else if (this.activeView === 'material') {
       drillDownFilters.materials = [this.detailTitle];
     }
@@ -492,11 +483,11 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   resetFilters(): void {
-    this.filterForm.reset({ materials: [], builders: [], dateRange: [] });
+    this.filterForm.reset({ materials: [], retailers: [], dateRange: [] });
   }
 
   processDetailGroups() {
-    if (this.activeView === 'builder') {
+    if (this.activeView === 'retailer') {
       const map = new Map<string, any>();
 
       for (const item of this.detailItems) {
@@ -505,12 +496,14 @@ export class MaterialsComponent implements OnInit, OnDestroy {
             materialName: item.name,
             totalQty: 0,
             totalPrice: 0,
+            logsCount: 0,
             items: [],
           });
         }
         const g = map.get(item.name);
         g.totalQty += item.qty;
         g.totalPrice += item.totalPrice;
+        g.logsCount += 1;
         g.items.push(item);
       }
 
@@ -524,7 +517,40 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       }
 
       // Sort the categories themselves by total price (highest first)
-      this.builderDetailGroups = Array.from(map.values()).sort(
+      this.retailerDetailGroups = Array.from(map.values()).sort(
+        (a, b) => b.totalPrice - a.totalPrice,
+      );
+    } else if (this.activeView === 'material') {
+      const map = new Map<string, any>();
+
+      for (const item of this.detailItems) {
+        if (!map.has(item.retailerName)) {
+          map.set(item.retailerName, {
+            materialName: item.retailerName,
+            totalQty: 0,
+            totalPrice: 0,
+            logsCount: 0,
+            items: [],
+          });
+        }
+        const g = map.get(item.retailerName);
+        g.totalQty += item.qty;
+        g.totalPrice += item.totalPrice;
+        g.logsCount += 1;
+        g.items.push(item);
+      }
+
+      // Sort items inside each group by Date (newest first)
+      for (const group of map.values()) {
+        group.items.sort(
+          (a: any, b: any) =>
+            new Date(b.deliveryDate).getTime() -
+            new Date(a.deliveryDate).getTime(),
+        );
+      }
+
+      // Sort the categories themselves by total price (highest first)
+      this.retailerDetailGroups = Array.from(map.values()).sort(
         (a, b) => b.totalPrice - a.totalPrice,
       );
     }

@@ -1,0 +1,84 @@
+<div [ngClass]="alertBgColor" class="border rounded-2xl p-5 md:p-6 shadow-lg mb-6">
+  <div class="flex items-start gap-4">
+    <!-- Icon -->
+    <span
+      nz-icon
+      [nzType]="alertIcon"
+      class="text-2xl flex-shrink-0"
+      [ngClass]="alertIconColor"
+    ></span>
+
+    <!-- Content -->
+    <div class="flex-1 min-w-0">
+      <h3 class="text-sm font-bold text-white mb-3">Total Project Budget Status</h3>
+
+      <!-- Main Stats Grid -->
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <!-- Estimated -->
+        <div class="bg-neutral-800/50 rounded-lg p-3">
+          <div class="text-xs text-neutral-400 mb-1">Estimated</div>
+          <div class="text-lg font-bold text-blue-400">
+            ₹{{ totalEstimated | number: '1.0-0' }}
+          </div>
+        </div>
+
+        <!-- Spent -->
+        <div class="bg-neutral-800/50 rounded-lg p-3">
+          <div class="text-xs text-neutral-400 mb-1">Spent</div>
+          <div class="text-lg font-bold" [ngClass]="isOverspent ? 'text-red-400' : 'text-green-400'">
+            ₹{{ totalSpent | number: '1.0-0' }}
+          </div>
+        </div>
+
+        <!-- Remaining/Over -->
+        <div class="bg-neutral-800/50 rounded-lg p-3">
+          <div class="text-xs text-neutral-400 mb-1">
+            {{ isOverspent ? 'Overspent' : 'Remaining' }}
+          </div>
+          <div class="text-lg font-bold" [ngClass]="isOverspent ? 'text-red-400' : 'text-emerald-400'">
+            ₹{{ Math.abs(remaining) | number: '1.0-0' }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mb-3">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs text-neutral-400">Budget Utilization</span>
+          <span class="text-xs font-semibold" [ngClass]="isOverspent ? 'text-red-400' : 'text-emerald-400'">
+            {{ percentSpent }}%
+          </span>
+        </div>
+        <div class="h-2 bg-neutral-800 rounded-full overflow-hidden">
+          <div
+            class="h-full transition-all duration-500"
+            [style.width.%]="Math.min(percentSpent, 100)"
+            [ngClass]="barColor"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Status Message -->
+      <div class="flex items-center gap-2">
+        <span [ngClass]="statusColor" class="text-sm font-semibold">
+          @if (isOverspent) {
+            <span class="flex items-center gap-1">
+              <span nz-icon nzType="warning" class="text-xs"></span>
+              {{ variance }}% Over Budget
+            </span>
+          } @else if (percentSpent >= 90) {
+            <span class="flex items-center gap-1">
+              <span nz-icon nzType="warning" class="text-xs"></span>
+              {{ percentSpent }}% Spent - Caution
+            </span>
+          } @else {
+            <span class="flex items-center gap-1">
+              <span nz-icon nzType="check-circle" class="text-xs"></span>
+              Within Budget
+            </span>
+          }
+        </span>
+      </div>
+    </div>
+  </div>
+</div>

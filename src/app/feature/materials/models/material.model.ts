@@ -1,4 +1,4 @@
-interface BuilderSummary {
+interface RetailerSummary {
   name: string;
   count: number;
   totalPrice: number;
@@ -10,8 +10,14 @@ interface MaterialSummary {
   name: string;
   count: number;
   totalPrice: number;
+  totalQty: number;
 }
 
-type MaterialViewType = 'builder' | 'material';
+type MaterialViewType = 'retailer' | 'material';
 
-export type { BuilderSummary, MaterialSummary, MaterialViewType };
+export function isDeliveryPerUnit(name: string | null | undefined): boolean {
+  const normalized = name?.trim().toLowerCase();
+  return normalized === 'sand' || normalized === 'stone';
+}
+
+export type { RetailerSummary, MaterialSummary, MaterialViewType };

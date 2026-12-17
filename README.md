@@ -10,15 +10,28 @@ Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The appli
 
 ## Menu managers
 
-The header menu provides project import/export and managers for materials, builders, and contractors.
+The header menu provides project import/export and links to the dashboard, master prices, retailers and service providers pages.
 Its animated, typography-led sidebar uses a transparent, blurred green background, large manager links, and a divided import/export footer. It supports reduced-motion and reduced-transparency preferences and uses an opaque fallback when backdrop blur is unavailable.
-Builders store a default delivery charge; contractors store a default rate per square foot. Each row has **Edit** and **Delete** actions. Editing lets you change the name and default amount; **Save Changes** applies the edit, and **Cancel** discards it. Deletion requires confirmation and leaves historical purchases, projects, and payments intact.
+The `/master-prices` page lets you edit default material prices and add a material. New materials are saved from the Add drawer; use **Save Global Prices** for edits to existing prices. Defaults apply to new material purchases and project estimates; existing records are not changed.
+Retailers store a type and default delivery charge; service providers store a category and default rate per square foot. Choose a predefined retailer type or **Other** for a custom type; entries without a type default to General. Both can have an optional phone number. On either directory page, use **Add** to open the form or select a card to view its history. Each entry has **Edit** and **Delete** actions. **Save Changes** applies edits. Deletion requires confirmation and leaves historical purchases, projects, and payments intact.
 
-These lists persist in the configured database. Existing builder names and contractors are added once during database initialization without overwriting saved defaults. Deleted entries are not recreated on restart. Contractor defaults are initially taken from their latest square-foot project when available, otherwise zero.
+Retailer and service-provider data are handled by their respective services; `DirectoryService` shares directory persistence, change notifications and payment matching.
 
-Selecting a builder fills the delivery charge on a material purchase. Selecting a contractor fills the service rate only for **Sq Ft** projects. The transaction receiver dropdown separates **Builders** and **Contractors** into groups and refreshes when the form opens. A name belonging to both lists appears in both groups; saved receiver values remain names. Historical names no longer in either directory appear under **Previous Receivers**. Changing defaults does not rewrite existing purchases or projects.
+These lists persist in the configured database. Existing retailer names and service providers are added once during database initialization without overwriting saved defaults. Deleted entries are not recreated on restart. Service provider defaults are initially taken from their latest square-foot project when available, otherwise zero.
 
-Renaming updates the matching purchase/project/contractor-bill names and ledger receiver/provider names in one transaction, without changing historical amounts. Duplicate names and renames that would merge existing histories are rejected. Names shared between builder and contractor histories cannot be renamed because the ledger cannot distinguish those identities; their default amounts remain editable.
+Selecting a retailer fills the delivery charge on a material purchase. Selecting a service provider fills the service rate only for **Sq Ft** projects. The transaction receiver dropdown separates **Retailers** and **Contractors** into groups and refreshes when the form opens. A name belonging to both lists appears in both groups; saved receiver values remain names. Historical names no longer in either directory appear under **Previous Receivers**. Changing defaults does not rewrite existing purchases or projects.
+
+For Sand and Stone, delivery is a per-unit rate multiplied by quantity. For other materials, delivery is an editable flat charge. Existing purchases retain their saved totals until edited and saved, when the current rule is applied.
+
+Renaming updates the matching purchase/project/contractor-bill names and ledger receiver/provider names in one transaction, without changing historical amounts. Duplicate names and renames that would merge existing histories are rejected. Names shared between retailer and service provider histories cannot be renamed because the ledger cannot distinguish those identities; their default amounts remain editable.
+
+Select a service provider to open `/service-providers/details/:id` and switch between projects, name-matched payments and historical bills across all projects. The project balance subtracts only payments linked to that provider's projects from their project service charges. Unassigned payments, payments on other projects and historical bills are shown but excluded. A warning appears when the same name is also used by a retailer, because those payments cannot be distinguished reliably. Provider IDs remain unchanged when names are edited.
+
+Select a retailer card to open its `/details/:id` page and switch between purchases and name-matched payments across projects. Its balance subtracts payments linked to projects with purchases from that retailer from the linked purchase totals. Unassigned purchases and payments, purchases with unavailable projects, and payments on other projects are displayed but excluded. A shared service-provider name triggers a warning because matching payments may include service-provider payments. Retailer IDs remain unchanged when names are edited.
+
+On startup, existing retailers and service providers receive persistent IDs through a database migration. Back up the database before deploying this change.
+
+The database upgrade renames the builders table and material purchase column to retailers. Back up the database before deploying and update all app clients together: older versions cannot use the renamed schema. Project backup imports accept the older `builderName` field; new exports use `retailerName`. Project backups do not include directory entries or phone numbers.
 
 ## Local data storage
 
@@ -53,6 +66,8 @@ The root `vercel.json` configures `npm ci`, the production build, and the Angula
 ## Running unit tests
 
 Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+
+Run `node --test src/app/core/services/*migration.test.mjs src/app/core/services/retailer-integration.test.mjs` for the isolated local database migration and retailer workflow tests.
 
 ## Running end-to-end tests
 

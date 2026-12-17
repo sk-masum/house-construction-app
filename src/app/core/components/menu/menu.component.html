@@ -8,8 +8,8 @@
 
 <sk-sidebar-menu
   brandTitle="SiteLedger"
-  brandSubtitle="Workspace menu"
-  sectionLabel="Manage your workspace"
+  brandSubtitle="Manage projects"
+  sectionLabel="Manage your projects"
   variant="editorial"
   theme="auto"
   placement="right"
@@ -25,7 +25,7 @@
       <button
         type="button"
         class="menu-backup"
-        [disabled]="isImporting || isExporting || isLoadingMaterials"
+        [disabled]="isImporting || isExporting"
         [attr.aria-busy]="isImporting"
         (click)="importProjectClick()"
       >
@@ -39,7 +39,7 @@
       <button
         type="button"
         class="menu-backup"
-        [disabled]="isImporting || isExporting || isLoadingMaterials"
+        [disabled]="isImporting || isExporting"
         [attr.aria-busy]="isExporting"
         (click)="exportProject()"
       >
@@ -52,15 +52,3 @@
     </div>
   </div>
 </sk-sidebar-menu>
-
-<app-material-manager
-  [(isPriceDrawerVisible)]="isPriceDrawerVisible"
-  [dynamicMaterialOptions]="dynamicMaterialOptions"
-  [dynamicPriceDefaults]="dynamicPriceDefaults"
-  (loadMasterData)="loadMasterData()"
-></app-material-manager>
-
-<app-directory-manager
-  [kind]="directoryKind"
-  [(visible)]="isDirectoryDrawerVisible"
-></app-directory-manager>

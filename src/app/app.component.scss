@@ -15,3 +15,7 @@
   );
   padding-left: var(--safe-area-left);
 }
+
+.safe-area-view.without-bottom-dock {
+  padding-bottom: var(--safe-area-bottom);
+}

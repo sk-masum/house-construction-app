@@ -6,6 +6,7 @@ export interface Project {
   id?: number;
   name: string;
   contractorName: string;
+  serviceProviderCategory?: string;
   serviceType: string;
   serviceRate: number;
   serviceQty: number;
@@ -49,10 +50,11 @@ export class ProjectService {
 
   async addProject(project: Project): Promise<number> {
     const id = await this.coreDb.insert(
-      `INSERT INTO projects (name, contractorName, serviceType, serviceRate, serviceQty, totalServiceCharge) VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO projects (name, contractorName, serviceProviderCategory, serviceType, serviceRate, serviceQty, totalServiceCharge) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         project.name,
         project.contractorName,
+        project.serviceProviderCategory || 'General',
         project.serviceType,
         project.serviceRate,
         project.serviceQty,
@@ -65,10 +67,11 @@ export class ProjectService {
 
   async updateProject(project: Project): Promise<void> {
     await this.coreDb.run(
-      `UPDATE projects SET name=?, contractorName=?, serviceType=?, serviceRate=?, serviceQty=?, totalServiceCharge=? WHERE id=?`,
+      `UPDATE projects SET name=?, contractorName=?, serviceProviderCategory=?, serviceType=?, serviceRate=?, serviceQty=?, totalServiceCharge=? WHERE id=?`,
       [
         project.name,
         project.contractorName,
+        project.serviceProviderCategory || 'General',
         project.serviceType,
         project.serviceRate,
         project.serviceQty,

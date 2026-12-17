@@ -3,9 +3,52 @@
   [formGroup]="materialForm"
   (ngSubmit)="submitForm()"
   nzLayout="vertical"
+  class="relative"
 >
+  <!-- Floating Price Badge (Sticky at top) -->
+  <div
+    class="sticky top-0 z-10 mb-4 p-3 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-lg flex items-center justify-between animate-in fade-in transition-all duration-300"
+    [ngClass]="{ 'scale-105 shadow-2xl': priceUpdateAnimation }"
+  >
+    <span class="text-sm font-semibold text-white uppercase tracking-wider">
+      Total Price
+    </span>
+    <div class="relative">
+      <span
+        class="text-2xl font-bold text-white transition-all duration-300"
+        [ngClass]="{ 'scale-125': priceUpdateAnimation }"
+      >
+        ₹{{ materialForm.get("totalPrice")?.value | number: "1.0-0" }}
+      </span>
+      <!-- Glow effect on price update -->
+      @if (priceUpdateAnimation) {
+        <div
+          class="absolute inset-0 rounded-lg bg-white opacity-20 blur-md animate-pulse"
+        ></div>
+      }
+    </div>
+  </div>
+
   <!-- Hidden ID for edits -->
   <input type="hidden" formControlName="id" />
+
+  <!-- Retailer Dropdown (Native Select) -->
+  <div class="mb-4">
+    <label class="block text-sm font-medium text-white mb-2">
+      Retailer <span class="text-red-500">*</span>
+    </label>
+    <app-select
+      formControlName="retailerName"
+      [options]="retailerOptions"
+      placeholder="Select retailer"
+    ></app-select>
+    @if (
+      materialForm.get("retailerName")?.hasError("required") &&
+      materialForm.get("retailerName")?.touched
+    ) {
+      <p class="text-red-500 text-xs mt-1">Please select a retailer</p>
+    }
+  </div>
 
   <!-- Material Dropdown (Native Select) -->
   <div class="mb-4">
@@ -72,39 +115,11 @@
     </div>
   </div>
 
-  <!-- Auto-calculated Total Price -->
-  <div class="mb-4">
-    <label class="block text-sm font-medium text-white mb-2">
-      Total Price
-    </label>
-    <div
-      class="p-3 bg-neutral-800 border border-neutral-700 rounded-md text-emerald-400 font-semibold text-lg"
-    >
-      ₹ {{ materialForm.get("totalPrice")?.value | number: "1.2-2" }}
-    </div>
-  </div>
-
-  <!-- Builder Dropdown (Native Select) -->
-  <div class="mb-4">
-    <label class="block text-sm font-medium text-white mb-2">
-      Builder / Contractor <span class="text-red-500">*</span>
-    </label>
-    <app-select
-      formControlName="builderName"
-      [options]="builderOptions"
-      placeholder="Select builder"
-    ></app-select>
-    @if (
-      materialForm.get("builderName")?.hasError("required") &&
-      materialForm.get("builderName")?.touched
-    ) {
-      <p class="text-red-500 text-xs mt-1">Please select a builder</p>
-    }
-  </div>
-
   <div class="mb-4">
     <nz-form-item class="mb-0">
-      <nz-form-label nzRequired>Delivery (₹)</nz-form-label>
+      <nz-form-label nzRequired>
+        {{ deliveryPerUnit ? "Delivery rate (₹ / unit)" : "Delivery charge (₹)" }}
+      </nz-form-label>
       <nz-form-control nzErrorTip="Required">
         <sk-textfield
           formControlName="deliveryCharge"
@@ -113,7 +128,20 @@
         ></sk-textfield>
       </nz-form-control>
     </nz-form-item>
+    <p class="text-xs text-neutral-400 mt-1 mb-0">
+      @if (deliveryPerUnit) {
+        The delivery rate is multiplied by quantity.
+      } @else {
+        Enter the total delivery charge for this purchase.
+      }
+    </p>
   </div>
+
+  @if (materialForm.get("id")?.value) {
+    <p class="text-xs text-neutral-400 mb-4">
+      Saving recalculates the total using the current delivery rule.
+    </p>
+  }
 
   <!-- Date Picker (Flatpickr) -->
   <div class="mb-6">

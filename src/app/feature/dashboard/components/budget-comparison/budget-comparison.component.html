@@ -1,0 +1,215 @@
+<!-- SECTION: BUDGET COMPARISON (Estimation vs Current Purchase) -->
+<div class="mb-8">
+  <h2
+    class="text-sm font-bold text-cyan-400 mb-6 uppercase tracking-wider flex items-center gap-2"
+  >
+    <span nz-icon nzType="fund" class="text-base"></span>
+    Budget Comparison
+  </h2>
+
+  <!-- Comparison Cards -->
+  <div class="space-y-4 mb-6">
+    @for (item of comparisonItems; track item.name) {
+      <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 md:p-6 shadow-lg">
+        <!-- HEADER: Label & Status (Always visible) -->
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h3 class="text-sm font-semibold text-white mb-1">{{ item.name }}</h3>
+            <div class="flex items-center gap-1">
+              <span
+                nz-icon
+                [nzType]="getStatusIcon(item.variance)"
+                class="text-sm"
+                [ngClass]="getVarianceColor(item.variance)"
+              ></span>
+              <span class="text-xs" [ngClass]="getVarianceColor(item.variance)">
+                {{ getVarianceLabel(item.variance) }}
+              </span>
+            </div>
+          </div>
+          <!-- Variance % (Mobile Priority) -->
+          <div class="text-center">
+            <div class="text-2xl font-bold" [ngClass]="getVarianceColor(item.variance)">
+              {{ item.variance }}%
+            </div>
+            <div class="text-[10px] text-neutral-500">variance</div>
+          </div>
+        </div>
+
+        <!-- MOBILE VIEW: Stacked Layout -->
+        <div class="md:hidden space-y-3">
+          <!-- Estimated & Actual -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-neutral-800/50 rounded-lg p-3">
+              <div class="text-xs text-neutral-400 mb-1">Estimated</div>
+              <div class="text-base font-bold text-blue-400">
+                ₹{{ item.estimated | number: '1.0-0' }}
+              </div>
+            </div>
+            <div class="bg-neutral-800/50 rounded-lg p-3">
+              <div class="text-xs text-neutral-400 mb-1">Spent</div>
+              <div class="text-base font-bold text-green-400">
+                ₹{{ item.actual | number: '1.0-0' }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs text-neutral-400">Budget Used</span>
+              <span class="text-xs text-neutral-300 font-semibold">
+                {{ item.percentSpent | number: '1.0-0' }}%
+              </span>
+            </div>
+            <div class="h-2 bg-neutral-800 rounded-full overflow-hidden">
+              <div
+                class="h-full"
+                [style.width.%]="item.percentSpent"
+                [style.backgroundColor]="getBarColor(item.variance)"
+              ></div>
+            </div>
+          </div>
+
+          <!-- Remaining -->
+          <div class="bg-neutral-800/50 rounded-lg p-3">
+            <div class="text-xs text-neutral-400 mb-1">Remaining</div>
+            <div class="text-base font-bold" [ngClass]="item.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
+              ₹{{ item.remaining | number: '1.0-0' }}
+            </div>
+            <div class="text-[10px] text-neutral-500 mt-1">
+              {{ item.remaining >= 0 ? 'Available' : 'Overrun' }}
+            </div>
+          </div>
+        </div>
+
+        <!-- DESKTOP VIEW: 5-Column Grid -->
+        <div class="hidden md:grid md:grid-cols-4 gap-6 items-center">
+          <!-- Estimated vs Actual with Progress -->
+          <div class="col-span-2">
+            <div class="space-y-2">
+              <!-- Estimated -->
+              <div class="flex justify-between items-center">
+                <span class="text-xs text-neutral-400">Estimated</span>
+                <span class="text-sm font-semibold text-blue-400">
+                  ₹{{ item.estimated | number: '1.0-0' }}
+                </span>
+              </div>
+              <!-- Actual -->
+              <div class="flex justify-between items-center">
+                <span class="text-xs text-neutral-400">Actual Spent</span>
+                <span class="text-sm font-semibold text-green-400">
+                  ₹{{ item.actual | number: '1.0-0' }}
+                </span>
+              </div>
+              <!-- Progress Bar -->
+              <div class="h-1.5 bg-neutral-800 rounded-full overflow-hidden mt-2">
+                <div
+                  class="h-full"
+                  [style.width.%]="item.percentSpent"
+                  [style.backgroundColor]="getBarColor(item.variance)"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Variance % (Desktop) -->
+          <div class="text-center">
+            <div class="text-xs text-neutral-400 mb-1">Variance</div>
+            <div class="text-2xl font-bold" [ngClass]="getVarianceColor(item.variance)">
+              {{ item.variance }}%
+            </div>
+            <div class="text-[10px] text-neutral-500 mt-1">
+              {{ item.percentSpent | number: '1.0-0' }}% spent
+            </div>
+          </div>
+
+          <!-- Remaining (Desktop) -->
+          <div class="text-center">
+            <div class="text-xs text-neutral-400 mb-1">Remaining</div>
+            <div class="text-lg font-bold" [ngClass]="item.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
+              ₹{{ item.remaining | number: '1.0-0' }}
+            </div>
+            <div class="text-[10px] text-neutral-500 mt-1">
+              {{ item.remaining >= 0 ? 'Available' : 'Overrun' }}
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Total Summary Card -->
+  <div class="bg-gradient-to-r from-cyan-900/30 to-blue-900/30 border border-cyan-800/50 rounded-2xl p-4 md:p-6 shadow-lg">
+    <!-- MOBILE VIEW: 2x2 Grid -->
+    <div class="md:hidden grid grid-cols-2 gap-3">
+      <!-- Total Estimated -->
+      <div class="bg-neutral-800/50 rounded-lg p-3">
+        <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Est.</div>
+        <div class="text-lg font-bold text-blue-400">
+          ₹{{ totalEstimated | number: '1.0-0' }}
+        </div>
+      </div>
+
+      <!-- Total Actual -->
+      <div class="bg-neutral-800/50 rounded-lg p-3">
+        <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Spent</div>
+        <div class="text-lg font-bold text-green-400">
+          ₹{{ totalActual | number: '1.0-0' }}
+        </div>
+      </div>
+
+      <!-- Total Variance -->
+      <div class="bg-neutral-800/50 rounded-lg p-3">
+        <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Variance</div>
+        <div class="text-lg font-bold" [ngClass]="getVarianceColor(totalVariance)">
+          {{ totalVariance }}%
+        </div>
+      </div>
+
+      <!-- Total Remaining -->
+      <div class="bg-neutral-800/50 rounded-lg p-3">
+        <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Remaining</div>
+        <div class="text-lg font-bold" [ngClass]="totalRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
+          ₹{{ totalRemaining | number: '1.0-0' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- DESKTOP VIEW: 4-Column Grid -->
+    <div class="hidden md:grid md:grid-cols-4 gap-6">
+      <!-- Total Estimated -->
+      <div class="text-center">
+        <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Estimated</div>
+        <div class="text-2xl font-bold text-blue-400">
+          ₹{{ totalEstimated | number: '1.0-0' }}
+        </div>
+      </div>
+
+      <!-- Total Actual -->
+      <div class="text-center border-l border-neutral-700 pl-6">
+        <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Spent</div>
+        <div class="text-2xl font-bold text-green-400">
+          ₹{{ totalActual | number: '1.0-0' }}
+        </div>
+      </div>
+
+      <!-- Total Variance -->
+      <div class="text-center border-l border-neutral-700 pl-6">
+        <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Variance</div>
+        <div class="text-2xl font-bold" [ngClass]="getVarianceColor(totalVariance)">
+          {{ totalVariance }}%
+        </div>
+      </div>
+
+      <!-- Total Remaining -->
+      <div class="text-center border-l border-neutral-700 pl-6">
+        <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Remaining</div>
+        <div class="text-2xl font-bold" [ngClass]="totalRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
+          ₹{{ totalRemaining | number: '1.0-0' }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

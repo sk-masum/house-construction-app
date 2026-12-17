@@ -17,12 +17,24 @@
   </nz-form-item>
 
   <nz-form-item>
-    <nz-form-label nzRequired>Contractor</nz-form-label>
+    <nz-form-label nzRequired>Service Provider</nz-form-label>
     <nz-form-control>
       <app-select
         formControlName="contractorName"
         [options]="contractorOptions"
-        placeholder="Select contractor"
+        placeholder="Select service provider"
+        class="w-full"
+      ></app-select>
+    </nz-form-control>
+  </nz-form-item>
+
+  <nz-form-item>
+    <nz-form-label nzRequired>Service Provider Category</nz-form-label>
+    <nz-form-control>
+      <app-select
+        formControlName="serviceProviderCategory"
+        [options]="SERVICE_PROVIDER_CATEGORIES"
+        placeholder="Select category"
         class="w-full"
       ></app-select>
     </nz-form-control>

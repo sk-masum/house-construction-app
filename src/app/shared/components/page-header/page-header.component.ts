@@ -9,6 +9,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 })
 export class PageHeaderComponent {
   @Input() title: string = 'Materials';
+  @Input() disabled = false;
   @Output() buttonClick = new EventEmitter<void>();
 
   onButtonClick(): void {

@@ -1,18 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { BuilderViewComponent } from './builder-view.component';
+import { RetailerDetailsComponent } from './retailer-details.component';
 
-describe('BuilderViewComponent', () => {
-  let component: BuilderViewComponent;
-  let fixture: ComponentFixture<BuilderViewComponent>;
+describe('RetailerDetailsComponent', () => {
+  let component: RetailerDetailsComponent;
+  let fixture: ComponentFixture<RetailerDetailsComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [BuilderViewComponent]
+      imports: [RetailerDetailsComponent]
     })
     .compileComponents();
 
-    fixture = TestBed.createComponent(BuilderViewComponent);
+    fixture = TestBed.createComponent(RetailerDetailsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

@@ -1,17 +1,17 @@
 import { DecimalPipe, NgClass } from '@angular/common';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { BuilderSummary, MaterialViewType } from '../../models/material.model';
+import { RetailerSummary, MaterialViewType } from '../../models/material.model';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
 @Component({
-  selector: 'app-builder-view',
+  selector: 'app-retailer-view',
   standalone: true,
   imports: [DecimalPipe, NgClass, NzIconModule],
-  templateUrl: './builder-view.component.html',
-  styleUrl: './builder-view.component.scss',
+  templateUrl: './retailer-view.component.html',
+  styleUrl: './retailer-view.component.scss',
 })
-export class BuilderViewComponent {
-  @Input() builderGroups: BuilderSummary[] = [];
+export class RetailerViewComponent {
+  @Input() retailerGroups: RetailerSummary[] = [];
   @Output() openDetailEvent = new EventEmitter<{
     name: string;
     type: MaterialViewType;

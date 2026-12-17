@@ -1,44 +1,28 @@
-<div class="px-4 pt-4">
+<div class="px-4 pt-4 space-y-8">
+  <!-- 1. CRITICAL: Outstanding Balance -->
   <app-dashboard-balance
-    class="contents"
     [activeProject]="activeProject"
     [outstandingBalance]="outstandingBalance"
     [isAdvance]="isAdvance"
   ></app-dashboard-balance>
 
-  <app-dashboard-estimation
-    class="contents"
-    [activeProject]="activeProject"
-    [totalEstimatedMaterialCost]="totalEstimatedMaterialCost"
-    [totalServiceCharge]="totalServiceCharge"
+  <!-- 2. MATERIALS OVERVIEW: Charts & Progress -->
+  <app-materials-overview
     [progressData]="progressData"
-  ></app-dashboard-estimation>
+    [totalEstimatedCost]="totalEstimatedMaterialCost"
+    [totalSpentCost]="totalMaterialCost"
+  ></app-materials-overview>
 
-  <app-dashboard-current-purchase
-    class="contents"
-    [activeProject]="activeProject"
-    [totalMaterialCost]="totalMaterialCost"
+  <!-- 3. COMBINED: Budget Comparison (Estimation vs Current Purchase) -->
+  <app-budget-comparison
     [totalEstimatedMaterialCost]="totalEstimatedMaterialCost"
+    [totalMaterialCost]="totalMaterialCost"
+    [totalServiceCharge]="totalServiceCharge"
     [contractorPaid]="contractorPaid"
-    [totalTransactions]="totalTransactions"
-  ></app-dashboard-current-purchase>
+  ></app-budget-comparison>
 
-  <app-dashboard-payment-breakdown
-    class="contents"
-    [contractorTotal]="contractorTotal"
-    [contractorPaid]="contractorPaid"
-    [materialTotal]="materialTotal"
-    [materialPaid]="materialPaid"
-  ></app-dashboard-payment-breakdown>
-
-  <app-dashboard-purchase-distribution
-    class="contents"
-    [pieChartData]="pieChartData"
-    [pieChartOptions]="pieChartOptions"
-  ></app-dashboard-purchase-distribution>
-
+  <!-- 4. CONTEXT: Recent Activity Timeline -->
   <app-dashboard-recent-activity
-    class="contents"
     [recentActivity]="recentActivity"
   ></app-dashboard-recent-activity>
 </div>

@@ -1,5 +1,7 @@
 import { Component, signal, inject } from '@angular/core';
-import { RouterOutlet, Router } from '@angular/router';
+import { NavigationEnd, RouterOutlet, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { HeaderComponent } from './core/components/header/header.component';
 import { SkBottomDock } from '@seakh/ui-angular';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -14,6 +16,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 export class AppComponent {
   private router = inject(Router);
   activeTab = signal('dashboard');
+  hideBottomDock = signal(false);
   dockItems = [
     { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
     { id: 'materials', label: 'Materials', href: '/materials' },
@@ -24,6 +27,19 @@ export class AppComponent {
     },
     { id: 'projects', label: 'Projects', href: '/projects' },
   ];
+
+  constructor() {
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe((event) => {
+      const path = event.urlAfterRedirects.split(/[?#]/)[0];
+      this.activeTab.set(this.dockItems.find((item) => item.href === path)?.id ?? '');
+      let route = this.router.routerState.snapshot.root;
+      while (route.firstChild) route = route.firstChild;
+      this.hideBottomDock.set(route.data['hideBottomDock'] === true);
+    });
+  }
 
   onTabSelect(event: CustomEvent<{ id: string; label: string; href: string }>) {
     this.activeTab.set(event.detail.id);

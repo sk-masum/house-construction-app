@@ -1,0 +1,26 @@
+<div class="px-4 pt-4">
+  @if (retailer; as entry) {
+    <app-directory-retailer-detail
+      [retailer]="entry"
+      (back)="backToRetailers()"
+    ></app-directory-retailer-detail>
+  } @else {
+    <a routerLink="/retailers" class="text-emerald-400"
+      >&larr; Back to retailers</a
+    >
+    @if (isLoading) {
+      <p role="status" class="text-sm text-neutral-400 mt-4">
+        Loading retailer...
+      </p>
+    } @else if (error) {
+      <p role="alert" class="text-sm text-red-400 mt-4">{{ error }}</p>
+      <button
+        type="button"
+        class="theme-action-button"
+        (click)="loadRetailer()"
+      >
+        Retry
+      </button>
+    }
+  }
+</div>
