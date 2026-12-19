@@ -8,9 +8,12 @@ export async function migrateRetailers(db: Client): Promise<void> {
     );
     const names = new Set(tables.rows.map((row) => row['name']));
     if (names.has('builders') && names.has('retailers')) {
-      throw new Error('Both builders and retailers tables exist; manual migration is required.');
+      const builders = await transaction.execute('SELECT 1 FROM builders LIMIT 1');
+      if (builders.rows.length) {
+        throw new Error('Both builders and retailers tables exist; manual migration is required.');
+      }
     }
-    if (names.has('builders')) {
+    if (names.has('builders') && !names.has('retailers')) {
       await transaction.execute('ALTER TABLE builders RENAME TO retailers');
       names.add('retailers');
     }

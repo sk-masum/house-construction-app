@@ -33,6 +33,8 @@ On startup, existing retailers and service providers receive persistent IDs thro
 
 The database upgrade renames the builders table and material purchase column to retailers. Back up the database before deploying and update all app clients together: older versions cannot use the renamed schema. Project backup imports accept the older `builderName` field; new exports use `retailerName`. Project backups do not include directory entries or phone numbers.
 
+If an empty legacy builders table exists alongside retailers, initialization leaves it untouched and continues. If builders contains entries, initialization stops for manual reconciliation to avoid merging or losing directory data.
+
 ## Local data storage
 
 Materials and ledger entries are stored locally in SQLite. OPFS is used when available; the current main-thread implementation uses SQLite's persistent `localStorage` backend otherwise. It does not fall back to temporary memory storage.

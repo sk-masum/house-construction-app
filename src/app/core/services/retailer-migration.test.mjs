@@ -79,11 +79,33 @@ test('rolls back renaming when the materials schema conflicts', async () => {
   }
 });
 
+test('allows an empty legacy builders table alongside retailers', async () => {
+  const db = createClient({ url: 'file::memory:' });
+  try {
+    await db.executeMultiple(`
+      CREATE TABLE builders (name TEXT);
+      CREATE TABLE retailers (name TEXT);
+      INSERT INTO retailers VALUES ('Shop');
+    `);
+    await migrateRetailers(db);
+    await migrateRetailers(db);
+    assert.equal((await db.execute('SELECT name FROM retailers')).rows[0].name, 'Shop');
+    assert.equal((await db.execute('SELECT COUNT(*) AS count FROM builders')).rows[0].count, 0);
+  } finally {
+    db.close();
+  }
+});
+
 test('rejects conflicting directory tables rather than merging data', async () => {
   const db = createClient({ url: 'file::memory:' });
   try {
-    await db.executeMultiple('CREATE TABLE builders (name TEXT); CREATE TABLE retailers (name TEXT);');
+    await db.executeMultiple(`
+      CREATE TABLE builders (name TEXT);
+      CREATE TABLE retailers (name TEXT);
+      INSERT INTO builders VALUES ('Shop');
+    `);
     await assert.rejects(migrateRetailers(db), /Both builders and retailers/);
+    assert.equal((await db.execute('SELECT name FROM builders')).rows[0].name, 'Shop');
   } finally {
     db.close();
   }
