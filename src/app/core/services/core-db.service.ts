@@ -1,9 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { createClient, Client, Transaction } from '@libsql/client/web';
+import { LoadingService } from './loading.service';
 import { environment } from '../../../environments/environment';
 
 /** Schema version this build of the app is written for (see database/schema.sql). */
-export const REQUIRED_SCHEMA_VERSION = 1;
+export const REQUIRED_SCHEMA_VERSION = 2;
 
 export class IncompatibleSchemaError extends Error {
   constructor(message: string) {
@@ -16,9 +17,10 @@ export class IncompatibleSchemaError extends Error {
 export class CoreDbService {
   private db!: Client;
   public readyPromise: Promise<void>;
+  private loading = inject(LoadingService);
 
   constructor() {
-    this.readyPromise = this.initDb();
+    this.readyPromise = this.loading.track(() => this.initDb());
   }
 
   private async initDb(): Promise<void> {
@@ -68,35 +70,43 @@ export class CoreDbService {
   }
 
   async transaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
-    await this.readyPromise;
-    const transaction = await this.db.transaction('write');
-    try {
-      await this.assertForeignKeys(transaction);
-      const result = await work(transaction);
-      await transaction.commit();
-      return result;
-    } catch (error) {
-      if (!transaction.closed) await transaction.rollback();
-      throw error;
-    } finally {
-      transaction.close();
-    }
+    return this.loading.track(async () => {
+      await this.readyPromise;
+      const transaction = await this.db.transaction('write');
+      try {
+        await this.assertForeignKeys(transaction);
+        const result = await work(transaction);
+        await transaction.commit();
+        return result;
+      } catch (error) {
+        if (!transaction.closed) await transaction.rollback();
+        throw error;
+      } finally {
+        transaction.close();
+      }
+    });
   }
 
   async query<T = any>(sql: string, args: any[] = []): Promise<T[]> {
-    await this.readyPromise;
-    const result = await this.db.execute({ sql, args });
-    return result.rows as unknown as T[];
+    return this.loading.track(async () => {
+      await this.readyPromise;
+      const result = await this.db.execute({ sql, args });
+      return result.rows as unknown as T[];
+    });
   }
 
   async run(sql: string, args: any[] = []): Promise<void> {
-    await this.readyPromise;
-    await this.db.execute({ sql, args });
+    await this.loading.track(async () => {
+      await this.readyPromise;
+      await this.db.execute({ sql, args });
+    });
   }
 
   async insert(sql: string, args: any[] = []): Promise<number> {
-    await this.readyPromise;
-    const result = await this.db.execute({ sql, args });
-    return Number(result.lastInsertRowid);
+    return this.loading.track(async () => {
+      await this.readyPromise;
+      const result = await this.db.execute({ sql, args });
+      return Number(result.lastInsertRowid);
+    });
   }
 }

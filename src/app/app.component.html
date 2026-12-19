@@ -13,6 +13,11 @@
     </section>
   </main>
 } @else {
+@if (isLoading()) {
+  <div class="global-loader" role="status" aria-live="polite" aria-label="Loading">
+    <span class="global-loader__spinner"></span>
+  </div>
+}
 <app-header></app-header>
 <main class="safe-area-view text-neutral-100" [class.without-bottom-dock]="hideBottomDock()">
   <router-outlet></router-outlet>

@@ -127,6 +127,27 @@ export class MaterialService {
     return (await this.coreDb.query(`${PURCHASE_SQL} ORDER BY m.delivery_date DESC, m.id DESC`)).map(toMaterial);
   }
 
+  async getRecentMaterials(limit: number): Promise<Material[]> {
+    return (await this.coreDb.query(
+      `${PURCHASE_SQL} ORDER BY m.delivery_date DESC, m.id DESC LIMIT ?`,
+      [limit],
+    )).map(toMaterial);
+  }
+
+  /** Total purchased quantity per material, aggregated in SQL. */
+  async getPurchasedQuantities(): Promise<{ materialId: number; materialName: string; quantityMilli: number }[]> {
+    const rows = await this.coreDb.query(
+      `SELECT m.material_id AS materialId, c.name AS materialName, SUM(m.quantity_milli) AS quantityMilli
+       FROM material_purchases m JOIN material_catalog c ON c.id = m.material_id
+       GROUP BY m.material_id, c.name`,
+    );
+    return rows.map((row: any) => ({
+      materialId: Number(row.materialId),
+      materialName: String(row.materialName),
+      quantityMilli: Number(row.quantityMilli),
+    }));
+  }
+
   async getMaterialsForProject(projectId: number): Promise<Material[]> {
     return (await this.coreDb.query(
       `${PURCHASE_SQL} WHERE m.project_id = ? ORDER BY m.delivery_date DESC, m.id DESC`,

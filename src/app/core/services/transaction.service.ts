@@ -70,6 +70,13 @@ export class TransactionService {
     return (await this.coreDb.query(`${TRANSACTION_SQL} ORDER BY t.date_time DESC, t.id DESC`)).map(toTransaction);
   }
 
+  async getRecentTransactions(limit: number): Promise<Transaction[]> {
+    return (await this.coreDb.query(
+      `${TRANSACTION_SQL} ORDER BY t.date_time DESC, t.id DESC LIMIT ?`,
+      [limit],
+    )).map(toTransaction);
+  }
+
   async getTransactionsForProject(projectId: number): Promise<Transaction[]> {
     return (await this.coreDb.query(
       `${TRANSACTION_SQL} WHERE t.project_id = ? ORDER BY t.date_time DESC, t.id DESC`,

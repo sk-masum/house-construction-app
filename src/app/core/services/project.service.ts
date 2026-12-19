@@ -106,6 +106,15 @@ function toEstimation(row: any): ProjectEstimation {
   };
 }
 
+export interface DashboardSummary {
+  serviceChargePaise: number;
+  estimatedMaterialPaise: number;
+  contractorPaidPaise: number;
+  materialPaidPaise: number;
+  totalMaterialCostPaise: number;
+  totalTransactionsPaise: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProjectService {
   public activeProjectId$ = new BehaviorSubject<number | null>(null);
@@ -128,6 +137,25 @@ export class ProjectService {
         grandTotalPaise: add(project.totalServiceChargePaise, estimated),
       };
     });
+  }
+
+  /** Reads the dashboard_summary view: one row for a project, or the all-projects row when null. */
+  async getDashboardSummary(projectId: number | null): Promise<DashboardSummary> {
+    const rows = await this.coreDb.query(
+      projectId === null
+        ? 'SELECT * FROM dashboard_summary WHERE project_id IS NULL'
+        : 'SELECT * FROM dashboard_summary WHERE project_id = ?',
+      projectId === null ? [] : [projectId],
+    );
+    const row: any = rows[0] ?? {};
+    return {
+      serviceChargePaise: Number(row.service_charge_paise ?? 0),
+      estimatedMaterialPaise: Number(row.estimated_material_paise ?? 0),
+      contractorPaidPaise: Number(row.contractor_paid_paise ?? 0),
+      materialPaidPaise: Number(row.material_paid_paise ?? 0),
+      totalMaterialCostPaise: Number(row.total_material_cost_paise ?? 0),
+      totalTransactionsPaise: Number(row.total_transactions_paise ?? 0),
+    };
   }
 
   async addProject(project: ProjectInput): Promise<number> {

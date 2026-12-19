@@ -3,6 +3,7 @@ import { NavigationEnd, RouterOutlet, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { HeaderComponent } from './core/components/header/header.component';
+import { LoadingService } from './core/services/loading.service';
 import { CoreDbService } from './core/services/core-db.service';
 import { SkBottomDock } from '@seakh/ui-angular';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -17,6 +18,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
 export class AppComponent {
   private router = inject(Router);
   private coreDb = inject(CoreDbService);
+  isLoading = inject(LoadingService).isLoading;
   dbError = signal<string | null>(null);
   activeTab = signal('dashboard');
   hideBottomDock = signal(false);

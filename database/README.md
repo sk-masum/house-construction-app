@@ -8,6 +8,7 @@ schema** to it, and the tools that generated and rehearsed that package.
 | [schema.sql](schema.sql) | Complete target schema (tables, columns, keys, checks, indexes, seeds). Reference / fresh-database definition. **Never paste it over the live database.** |
 | [INVENTORY.md](INVENTORY.md) | Every legacy table/column/index/trigger → replacement, readers/writers, decision. |
 | [migrations/001_id_based_schema/](migrations/001_id_based_schema) | Dashboard-ready SQL, run in order (below). Generated, do not hand-edit. |
+| [migrations/002_dashboard_summary_view.sql](migrations/002_dashboard_summary_view.sql) | Adds the `dashboard_summary` view (schema version 2) so the dashboard reads a few rows instead of scanning tables. Apply after 001; hand-written, not generated. |
 | [tools/reviewed-inputs.json](tools/reviewed-inputs.json) | Reviewed identity inputs (provider parties, archived identities, per-unit delivery materials). |
 | [tools/build-migration-package.mjs](tools/build-migration-package.mjs) | Regenerates the SQL from `schema.sql`, `legacy-schema.json` and the reviewed inputs. |
 | [tools/rehearse.mjs](tools/rehearse.mjs) | Rehearsal harness (see "Rehearsal evidence"). |

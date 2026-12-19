@@ -1,7 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import {
-  Material,
   MaterialService,
 } from '../../core/services/material.service';
 import {
@@ -11,13 +10,11 @@ import {
 } from '../../core/services/project.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { DirectoryService } from '../../core/services/directory.service';
-import { ServiceProviderService } from '../../core/services/service-provider.service';
 import {
   add,
   formatPaise,
   milliToQuantity,
   subtract,
-  sum,
 } from '../../core/money';
 
 import {
@@ -76,7 +73,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private materialService: MaterialService,
     private transactionService: TransactionService,
     private directoryService: DirectoryService,
-    private serviceProviderService: ServiceProviderService,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -95,9 +91,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   async loadDashboardData() {
     const currentProjectId = this.projectService.activeProjectId$.value;
-    const [materials, transactions] = await Promise.all([
-      this.materialService.getFilteredMaterials({}),
-      this.transactionService.getFilteredTransactions({}),
+    const [summary, purchased, recentMaterials, recentTransactions] = await Promise.all([
+      this.projectService.getDashboardSummary(currentProjectId),
+      this.materialService.getPurchasedQuantities(),
+      this.materialService.getRecentMaterials(5),
+      this.transactionService.getRecentTransactions(5),
     ]);
 
     if (currentProjectId !== null) {
@@ -105,54 +103,35 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.projectService.getProjectById(currentProjectId),
         this.projectService.getEstimationsForProject(currentProjectId),
       ]);
-      const contractor = project
-        ? await this.serviceProviderService.getProvider(project.contractorId)
-        : null;
-
       this.contractorTotalPaise = project?.totalServiceChargePaise || 0;
-      this.materialTotalPaise = sum(estimations, (est) => est.totalCostPaise);
-      // Reset counters
-      this.contractorPaidPaise = 0;
-      this.materialPaidPaise = 0;
-
-      for (const txn of transactions) {
-        // If the money was paid to the primary contractor, count it towards labor
-        if (contractor && txn.receiverPartyId === contractor.partyId) {
-          this.contractorPaidPaise = add(this.contractorPaidPaise, txn.amountPaise);
-        } else {
-          // Otherwise, assume it was paid to a hardware store/retailer for materials
-          this.materialPaidPaise = add(this.materialPaidPaise, txn.amountPaise);
-        }
-      }
+      this.materialTotalPaise = summary.estimatedMaterialPaise;
+      this.contractorPaidPaise = summary.contractorPaidPaise;
+      this.materialPaidPaise = summary.materialPaidPaise;
       this.activeProject = project ?? null;
-      this.progressData = this.buildProgressData(estimations, materials);
+      this.progressData = this.buildProgressData(estimations, purchased);
       this.totalServiceChargePaise = this.activeProject?.totalServiceChargePaise || 0;
       this.totalEstimatedMaterialCostPaise = this.materialTotalPaise;
     } else {
       this.activeProject = null;
       this.progressData = [];
       this.totalEstimatedMaterialCostPaise = 0;
-      const projects = await this.projectService.getProjects();
-      this.totalServiceChargePaise = sum(
-        projects,
-        (project) => project.totalServiceChargePaise,
-      );
+      this.totalServiceChargePaise = summary.serviceChargePaise;
     }
 
-    this.totalMaterialCostPaise = sum(materials, (material) => material.totalPricePaise);
-    this.totalTransactionsPaise = sum(transactions, (transaction) => transaction.amountPaise);
+    this.totalMaterialCostPaise = summary.totalMaterialCostPaise;
+    this.totalTransactionsPaise = summary.totalTransactionsPaise;
 
     this.totalLiabilityPaise = add(this.totalMaterialCostPaise, this.totalServiceChargePaise);
     this.outstandingBalancePaise = subtract(this.totalLiabilityPaise, this.totalTransactionsPaise);
     this.isAdvance = this.outstandingBalancePaise < 0;
 
-    const mappedMaterials = materials.map((material) => ({
+    const mappedMaterials = recentMaterials.map((material) => ({
       title: `Material: ${material.materialName}`,
       subtitle: `₹${formatPaise(material.totalPricePaise)}`,
       date: material.deliveryDate,
       color: 'blue',
     }));
-    const mappedTrans = transactions.map((transaction) => ({
+    const mappedTrans = recentTransactions.map((transaction) => ({
       title: `Paid: ${transaction.receiverName}`,
       subtitle: `₹${formatPaise(transaction.amountPaise)}`,
       date: transaction.dateTime,
@@ -167,7 +146,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private buildProgressData(
     estimations: ProjectEstimation[],
-    materials: Material[],
+    purchased: { materialId: number; materialName: string; quantityMilli: number }[],
   ): MaterialProgress[] {
     const progress = new Map<number, MaterialProgress>();
     for (const estimation of estimations) {
@@ -187,7 +166,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       progress.set(estimation.materialId, item);
     }
 
-    for (const material of materials) {
+    for (const material of purchased) {
       const item = progress.get(material.materialId) ?? {
         materialId: material.materialId,
         materialName: material.materialName,
