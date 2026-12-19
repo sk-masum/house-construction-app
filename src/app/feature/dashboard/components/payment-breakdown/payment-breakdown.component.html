@@ -20,18 +20,18 @@
       </h3>
       <div class="w-24 h-24 mb-4">
         <app-circle-chart
-          [totalCost]="contractorTotal"
-          [totalPaid]="contractorPaid"
+          [totalCostPaise]="contractorTotalPaise"
+          [totalPaidPaise]="contractorPaidPaise"
           colorClass="text-purple-500"
         >
         </app-circle-chart>
       </div>
       <div class="w-full text-center space-y-1">
         <p class="text-sm text-purple-400 font-semibold">
-          ₹{{ contractorPaid | number }} Paid
+          ₹{{ contractorPaidPaise | paise }} Paid
         </p>
         <p class="text-xs text-neutral-500">
-          of ₹{{ contractorTotal | number }}
+          of ₹{{ contractorTotalPaise | paise }}
         </p>
       </div>
     </div>
@@ -47,18 +47,18 @@
       </h3>
       <div class="w-24 h-24 mb-4">
         <app-circle-chart
-          [totalCost]="materialTotal"
-          [totalPaid]="materialPaid"
+          [totalCostPaise]="materialTotalPaise"
+          [totalPaidPaise]="materialPaidPaise"
           colorClass="text-blue-500"
         >
         </app-circle-chart>
       </div>
       <div class="w-full text-center space-y-1">
         <p class="text-sm text-blue-400 font-semibold">
-          ₹{{ materialPaid | number }} Paid
+          ₹{{ materialPaidPaise | paise }} Paid
         </p>
         <p class="text-xs text-neutral-500">
-          of ₹{{ materialTotal | number }}
+          of ₹{{ materialTotalPaise | paise }}
         </p>
       </div>
     </div>
@@ -74,8 +74,7 @@
       </p>
       <p class="text-xl font-bold text-red-400">
         ₹{{
-          contractorTotal + materialTotal - (contractorPaid + materialPaid)
-            | number
+          overallDuePaise | paise
         }}
       </p>
     </div>

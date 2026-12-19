@@ -55,7 +55,7 @@
           Default delivery charge
         </p>
         <p class="text-sm font-semibold text-emerald-400 m-0 break-words">
-          ₹{{ retailer.defaultRate | number: "1.0-2" }}
+          ₹{{ retailer.defaultRatePaise | paise: "1.0-2" }}
         </p>
       </div>
     </div>
@@ -78,16 +78,6 @@
   }
 
   @if (history; as details) {
-    @if (details.sharedProviderName) {
-      <p
-        role="alert"
-        class="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-300 m-0"
-      >
-        This name is also used by a service provider. Name-matched payments may
-        include service provider payments.
-      </p>
-    }
-
     <section class="surface-card rounded-2xl overflow-hidden">
       <div class="p-4 sm:p-5">
         <p
@@ -102,12 +92,12 @@
           class="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 mt-4"
         >
           <p class="text-xs font-medium text-emerald-200 m-0 mb-1">
-            {{ details.balance < 0 ? "Advance" : "Project balance" }}
+            {{ details.balancePaise < 0 ? "Advance" : "Project balance" }}
           </p>
           <p class="text-2xl font-bold text-emerald-300 m-0 break-words">
             ₹{{
-              (details.balance < 0 ? -details.balance : details.balance)
-                | number: "1.0-2"
+              (details.balancePaise < 0 ? -details.balancePaise : details.balancePaise)
+                | paise: "1.0-2"
             }}
           </p>
         </div>
@@ -115,13 +105,13 @@
           <div class="min-w-0">
             <p class="text-xs text-neutral-400 m-0 mb-1">Project purchases</p>
             <p class="text-base font-semibold text-white m-0 break-words">
-              ₹{{ details.projectPurchases | number: "1.0-2" }}
+              ₹{{ details.projectPurchasesPaise | paise: "1.0-2" }}
             </p>
           </div>
           <div class="min-w-0">
             <p class="text-xs text-neutral-400 m-0 mb-1">Linked payments</p>
             <p class="text-base font-semibold text-white m-0 break-words">
-              ₹{{ details.linkedPayments | number: "1.0-2" }}
+              ₹{{ details.linkedPaymentsPaise | paise: "1.0-2" }}
             </p>
           </div>
         </div>
@@ -144,21 +134,17 @@
                   <h3
                     class="min-w-0 text-sm font-semibold text-white m-0 break-words"
                   >
-                    {{ purchase.name }}
+                    {{ purchase.materialName }}
                   </h3>
                   <p
                     class="text-sm font-semibold text-emerald-400 m-0 break-words"
                   >
-                    @if (purchase.totalPrice !== null) {
-                      ₹{{ purchase.totalPrice | number: "1.0-2" }}
-                    } @else {
-                      Amount unavailable
-                    }
+                    ₹{{ purchase.totalPricePaise | paise: "1.0-2" }}
                   </p>
                 </div>
                 <p class="text-xs text-neutral-400 m-0 mt-2">
                   {{ purchase.qty }} &times; ₹{{
-                    purchase.unitPrice | number: "1.0-2"
+                    purchase.unitPricePaise | paise: "1.0-2"
                   }}
                   @if (purchase.deliveryDate; as date) {
                     &middot;
@@ -171,23 +157,17 @@
                   <span
                     class="rounded-md bg-neutral-700/60 px-2 py-1 text-xs text-neutral-200"
                   >
-                    {{
-                      purchase.linkedProjectId !== null
-                        ? "Included"
-                        : "Excluded"
-                    }}
+                    {{ purchase.projectId !== null ? "Included" : "Excluded" }}
                   </span>
                   <span
                     class="min-w-0 max-w-full text-xs text-neutral-400 break-words"
                   >
-                    @if (purchase.linkedProjectId !== null) {
+                    @if (purchase.projectId !== null) {
                       {{
                         purchase.projectName || "Project #" + purchase.projectId
                       }}
-                    } @else if (purchase.projectId === null) {
-                      Unassigned
                     } @else {
-                      Unavailable project #{{ purchase.projectId }}
+                      Unassigned
                     }
                   </span>
                 </div>
@@ -219,15 +199,11 @@
                   <p
                     class="text-sm font-semibold text-emerald-400 m-0 break-words"
                   >
-                    @if (payment.amount !== null) {
-                      ₹{{ payment.amount | number: "1.0-2" }}
-                    } @else {
-                      Amount unavailable
-                    }
+                    ₹{{ payment.amountPaise | paise: "1.0-2" }}
                   </p>
                 </div>
                 <p class="text-xs text-neutral-400 m-0 mt-2 break-words">
-                  From {{ payment.provider }}
+                  From {{ payment.providerName }}
                 </p>
                 <div
                   class="flex flex-wrap items-center gap-2 border-t border-neutral-700/70 mt-3 pt-3"

@@ -43,13 +43,13 @@
             <div class="bg-neutral-800/50 rounded-lg p-3">
               <div class="text-xs text-neutral-400 mb-1">Estimated</div>
               <div class="text-base font-bold text-blue-400">
-                ₹{{ item.estimated | number: '1.0-0' }}
+                ₹{{ item.estimatedPaise | paise: '1.0-0' }}
               </div>
             </div>
             <div class="bg-neutral-800/50 rounded-lg p-3">
               <div class="text-xs text-neutral-400 mb-1">Spent</div>
               <div class="text-base font-bold text-green-400">
-                ₹{{ item.actual | number: '1.0-0' }}
+                ₹{{ item.actualPaise | paise: '1.0-0' }}
               </div>
             </div>
           </div>
@@ -74,11 +74,11 @@
           <!-- Remaining -->
           <div class="bg-neutral-800/50 rounded-lg p-3">
             <div class="text-xs text-neutral-400 mb-1">Remaining</div>
-            <div class="text-base font-bold" [ngClass]="item.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
-              ₹{{ item.remaining | number: '1.0-0' }}
+            <div class="text-base font-bold" [ngClass]="item.remainingPaise >= 0 ? 'text-emerald-400' : 'text-red-400'">
+              ₹{{ item.remainingPaise | paise: '1.0-0' }}
             </div>
             <div class="text-[10px] text-neutral-500 mt-1">
-              {{ item.remaining >= 0 ? 'Available' : 'Overrun' }}
+              {{ item.remainingPaise >= 0 ? 'Available' : 'Overrun' }}
             </div>
           </div>
         </div>
@@ -92,14 +92,14 @@
               <div class="flex justify-between items-center">
                 <span class="text-xs text-neutral-400">Estimated</span>
                 <span class="text-sm font-semibold text-blue-400">
-                  ₹{{ item.estimated | number: '1.0-0' }}
+                  ₹{{ item.estimatedPaise | paise: '1.0-0' }}
                 </span>
               </div>
               <!-- Actual -->
               <div class="flex justify-between items-center">
                 <span class="text-xs text-neutral-400">Actual Spent</span>
                 <span class="text-sm font-semibold text-green-400">
-                  ₹{{ item.actual | number: '1.0-0' }}
+                  ₹{{ item.actualPaise | paise: '1.0-0' }}
                 </span>
               </div>
               <!-- Progress Bar -->
@@ -127,11 +127,11 @@
           <!-- Remaining (Desktop) -->
           <div class="text-center">
             <div class="text-xs text-neutral-400 mb-1">Remaining</div>
-            <div class="text-lg font-bold" [ngClass]="item.remaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
-              ₹{{ item.remaining | number: '1.0-0' }}
+            <div class="text-lg font-bold" [ngClass]="item.remainingPaise >= 0 ? 'text-emerald-400' : 'text-red-400'">
+              ₹{{ item.remainingPaise | paise: '1.0-0' }}
             </div>
             <div class="text-[10px] text-neutral-500 mt-1">
-              {{ item.remaining >= 0 ? 'Available' : 'Overrun' }}
+              {{ item.remainingPaise >= 0 ? 'Available' : 'Overrun' }}
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@
       <div class="bg-neutral-800/50 rounded-lg p-3">
         <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Est.</div>
         <div class="text-lg font-bold text-blue-400">
-          ₹{{ totalEstimated | number: '1.0-0' }}
+          ₹{{ totalEstimatedPaise | paise: '1.0-0' }}
         </div>
       </div>
 
@@ -155,7 +155,7 @@
       <div class="bg-neutral-800/50 rounded-lg p-3">
         <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Spent</div>
         <div class="text-lg font-bold text-green-400">
-          ₹{{ totalActual | number: '1.0-0' }}
+          ₹{{ totalActualPaise | paise: '1.0-0' }}
         </div>
       </div>
 
@@ -170,8 +170,8 @@
       <!-- Total Remaining -->
       <div class="bg-neutral-800/50 rounded-lg p-3">
         <div class="text-[10px] text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Remaining</div>
-        <div class="text-lg font-bold" [ngClass]="totalRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
-          ₹{{ totalRemaining | number: '1.0-0' }}
+        <div class="text-lg font-bold" [ngClass]="totalRemainingPaise >= 0 ? 'text-emerald-400' : 'text-red-400'">
+          ₹{{ totalRemainingPaise | paise: '1.0-0' }}
         </div>
       </div>
     </div>
@@ -182,7 +182,7 @@
       <div class="text-center">
         <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Estimated</div>
         <div class="text-2xl font-bold text-blue-400">
-          ₹{{ totalEstimated | number: '1.0-0' }}
+          ₹{{ totalEstimatedPaise | paise: '1.0-0' }}
         </div>
       </div>
 
@@ -190,7 +190,7 @@
       <div class="text-center border-l border-neutral-700 pl-6">
         <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Total Spent</div>
         <div class="text-2xl font-bold text-green-400">
-          ₹{{ totalActual | number: '1.0-0' }}
+          ₹{{ totalActualPaise | paise: '1.0-0' }}
         </div>
       </div>
 
@@ -205,8 +205,8 @@
       <!-- Total Remaining -->
       <div class="text-center border-l border-neutral-700 pl-6">
         <div class="text-xs text-neutral-400 uppercase mb-2 font-semibold tracking-wide">Remaining</div>
-        <div class="text-2xl font-bold" [ngClass]="totalRemaining >= 0 ? 'text-emerald-400' : 'text-red-400'">
-          ₹{{ totalRemaining | number: '1.0-0' }}
+        <div class="text-2xl font-bold" [ngClass]="totalRemainingPaise >= 0 ? 'text-emerald-400' : 'text-red-400'">
+          ₹{{ totalRemainingPaise | paise: '1.0-0' }}
         </div>
       </div>
     </div>

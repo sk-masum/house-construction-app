@@ -1,13 +1,15 @@
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NzIconModule } from 'ng-zorro-antd/icon';
+import { add, subtract } from '../../../../core/money';
+import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
 
 interface ComparisonItem {
   name: string;
-  estimated: number;
-  actual: number;
+  estimatedPaise: number;
+  actualPaise: number;
   variance: number;
-  remaining: number;
+  remainingPaise: number;
   percentSpent: number;
   color: string;
 }
@@ -15,28 +17,28 @@ interface ComparisonItem {
 @Component({
   selector: 'app-budget-comparison',
   standalone: true,
-  imports: [CommonModule, NzIconModule],
+  imports: [CommonModule, NzIconModule, PaisePipe],
   templateUrl: './budget-comparison.component.html',
   styleUrl: './budget-comparison.component.scss',
 })
 export class BudgetComparisonComponent implements OnChanges {
-  @Input() totalEstimatedMaterialCost: number = 0;
-  @Input() totalMaterialCost: number = 0;
-  @Input() totalServiceCharge: number = 0;
-  @Input() contractorPaid: number = 0;
+  @Input() totalEstimatedMaterialCostPaise: number = 0;
+  @Input() totalMaterialCostPaise: number = 0;
+  @Input() totalServiceChargePaise: number = 0;
+  @Input() contractorPaidPaise: number = 0;
 
   comparisonItems: ComparisonItem[] = [];
-  totalEstimated: number = 0;
-  totalActual: number = 0;
+  totalEstimatedPaise: number = 0;
+  totalActualPaise: number = 0;
   totalVariance: number = 0;
-  totalRemaining: number = 0;
+  totalRemainingPaise: number = 0;
 
   ngOnChanges(changes: SimpleChanges) {
     if (
-      changes['totalEstimatedMaterialCost'] ||
-      changes['totalMaterialCost'] ||
-      changes['totalServiceCharge'] ||
-      changes['contractorPaid']
+      changes['totalEstimatedMaterialCostPaise'] ||
+      changes['totalMaterialCostPaise'] ||
+      changes['totalServiceChargePaise'] ||
+      changes['contractorPaidPaise']
     ) {
       this.calculateComparison();
     }
@@ -46,37 +48,40 @@ export class BudgetComparisonComponent implements OnChanges {
     this.comparisonItems = [
       {
         name: 'Materials',
-        estimated: this.totalEstimatedMaterialCost,
-        actual: this.totalMaterialCost,
+        estimatedPaise: this.totalEstimatedMaterialCostPaise,
+        actualPaise: this.totalMaterialCostPaise,
         variance: this.calculateVariance(
-          this.totalEstimatedMaterialCost,
-          this.totalMaterialCost,
+          this.totalEstimatedMaterialCostPaise,
+          this.totalMaterialCostPaise,
         ),
-        remaining: this.totalEstimatedMaterialCost - this.totalMaterialCost,
+        remainingPaise: subtract(
+          this.totalEstimatedMaterialCostPaise,
+          this.totalMaterialCostPaise,
+        ),
         percentSpent: this.getPercentSpent(
-          this.totalMaterialCost,
-          this.totalEstimatedMaterialCost,
+          this.totalMaterialCostPaise,
+          this.totalEstimatedMaterialCostPaise,
         ),
         color: 'blue',
       },
       {
         name: 'Labor / Contractors',
-        estimated: this.totalServiceCharge,
-        actual: this.contractorPaid,
-        variance: this.calculateVariance(this.totalServiceCharge, this.contractorPaid),
-        remaining: this.totalServiceCharge - this.contractorPaid,
+        estimatedPaise: this.totalServiceChargePaise,
+        actualPaise: this.contractorPaidPaise,
+        variance: this.calculateVariance(this.totalServiceChargePaise, this.contractorPaidPaise),
+        remainingPaise: subtract(this.totalServiceChargePaise, this.contractorPaidPaise),
         percentSpent: this.getPercentSpent(
-          this.contractorPaid,
-          this.totalServiceCharge,
+          this.contractorPaidPaise,
+          this.totalServiceChargePaise,
         ),
         color: 'purple',
       },
     ];
 
-    this.totalEstimated = this.totalEstimatedMaterialCost + this.totalServiceCharge;
-    this.totalActual = this.totalMaterialCost + this.contractorPaid;
-    this.totalVariance = this.calculateVariance(this.totalEstimated, this.totalActual);
-    this.totalRemaining = this.totalEstimated - this.totalActual;
+    this.totalEstimatedPaise = add(this.totalEstimatedMaterialCostPaise, this.totalServiceChargePaise);
+    this.totalActualPaise = add(this.totalMaterialCostPaise, this.contractorPaidPaise);
+    this.totalVariance = this.calculateVariance(this.totalEstimatedPaise, this.totalActualPaise);
+    this.totalRemainingPaise = subtract(this.totalEstimatedPaise, this.totalActualPaise);
   }
 
   private calculateVariance(estimated: number, actual: number): number {

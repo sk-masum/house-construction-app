@@ -5,10 +5,15 @@ import { TextfieldComponent } from '../../../../shared/components/textfield/text
 import { DatepickerComponent } from '../../../../shared/components/datepicker/datepicker.component';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { NzFormModule } from 'ng-zorro-antd/form';
-import { DecimalPipe } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
-import { isDeliveryPerUnit } from '../../models/material.model';
+import { CatalogMaterial } from '../../../../core/services/material.service';
+import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
+
+export interface RetailerOption {
+  id: number;
+  name: string;
+}
 
 @Component({
   selector: 'app-material-form',
@@ -20,16 +25,16 @@ import { isDeliveryPerUnit } from '../../models/material.model';
     TextfieldComponent,
     NzFormModule,
     ReactiveFormsModule,
-    DecimalPipe,
+    PaisePipe,
   ],
   templateUrl: './material-form.component.html',
   styleUrl: './material-form.component.scss',
 })
 export class MaterialFormComponent implements OnInit, OnDestroy {
   @Input() materialForm!: FormGroup;
-  @Input() dynamicMaterialOptions: string[] = [];
-  @Input() dynamicPriceDefaults: Record<string, number> = {};
-  @Input() retailerOptions: string[] = [];
+  @Input() materialOptions: CatalogMaterial[] = [];
+  @Input() retailerOptions: RetailerOption[] = [];
+  @Input() submitError = '';
 
   @Output() submitFormEvent = new EventEmitter();
 
@@ -37,7 +42,8 @@ export class MaterialFormComponent implements OnInit, OnDestroy {
   private priceUpdateSub?: Subscription;
 
   get deliveryPerUnit(): boolean {
-    return isDeliveryPerUnit(this.materialForm.get('name')?.value);
+    const materialId = this.materialForm.get('materialId')?.value;
+    return this.materialOptions.find((material) => material.id === materialId)?.deliveryMode === 'per_unit';
   }
 
   ngOnInit() {

@@ -15,7 +15,7 @@
         Estimated Materials
       </p>
       <p class="text-lg font-semibold text-emerald-400 m-0">
-        ₹{{ totalEstimatedMaterialCost | number: "1.0-0" }}
+        ₹{{ totalEstimatedMaterialCostPaise | paise: "1.0-0" }}
       </p>
       <p class="text-[9px] text-neutral-500 m-0 mt-1">Budgeted amount</p>
     </div>
@@ -26,12 +26,12 @@
         Labor / Contracts
       </p>
       <p class="text-lg font-semibold text-emerald-400 m-0">
-        ₹{{ totalServiceCharge | number: "1.0-0" }}
+        ₹{{ totalServiceChargePaise | paise: "1.0-0" }}
       </p>
       @if (activeProject) {
         <p class="text-[9px] text-neutral-500 m-0 mt-1">
           {{ activeProject.serviceQty }} {{ activeProject.serviceType }} &#64;
-          ₹{{ activeProject.serviceRate }}
+          ₹{{ activeProject.serviceRatePaise | paise: "1.0-2" }}
         </p>
       }
     </div>
@@ -46,7 +46,7 @@
         </p>
         <p class="text-2xl font-bold text-emerald-400 m-0">
           ₹{{
-            totalEstimatedMaterialCost + totalServiceCharge | number: "1.0-0"
+            totalEstimatedProjectCostPaise | paise: "1.0-0"
           }}
         </p>
       </div>
@@ -62,7 +62,7 @@
         Material Budget vs Actual Purchase
       </h3>
       <div class="flex flex-col gap-4">
-        @for (item of progressData; track item.materialName) {
+        @for (item of progressData; track item.materialId) {
           <div>
             <div class="flex justify-between items-end mb-1">
               <h4 class="text-white font-medium text-sm m-0">
@@ -71,7 +71,7 @@
               <div class="text-xs text-neutral-400">
                 <span
                   [ngClass]="
-                    item.actualQty > item.estimatedQty
+                    item.actualQtyMilli > item.estimatedQtyMilli
                       ? 'text-red-400 font-bold'
                       : 'text-emerald-400'
                   "
@@ -85,22 +85,22 @@
               [nzPercent]="item.percent > 100 ? 100 : item.percent"
               [nzShowInfo]="false"
               [nzStatus]="
-                item.actualQty > item.estimatedQty ? 'exception' : 'active'
+                item.actualQtyMilli > item.estimatedQtyMilli ? 'exception' : 'active'
               "
               [nzStrokeColor]="
-                item.actualQty > item.estimatedQty ? '#f87171' : '#10b981'
+                item.actualQtyMilli > item.estimatedQtyMilli ? '#f87171' : '#10b981'
               "
               nzSize="small"
               class="block"
             >
             </nz-progress>
 
-            @if (item.actualQty > item.estimatedQty) {
+            @if (item.actualQtyMilli > item.estimatedQtyMilli) {
               <p class="text-[10px] text-red-400 mt-1 m-0">
                 <span nz-icon nzType="warning"></span> Over budget by
-                {{ item.actualQty - item.estimatedQty }} {{ item.unit }}
+                {{ item.overQty }} {{ item.unit }}
               </p>
-            } @else if (item.estimatedQty === 0) {
+            } @else if (item.estimatedQtyMilli === 0) {
               <p class="text-[10px] text-orange-400 mt-1 m-0">
                 <span nz-icon nzType="info-circle"></span> Unplanned material
               </p>

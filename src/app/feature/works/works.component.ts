@@ -21,8 +21,10 @@ import {
   ProjectEstimation,
   ProjectService,
 } from '../../core/services/project.service';
-import { MaterialService } from '../../core/services/material.service';
-import { DirectoryService } from '../../core/services/directory.service';
+import { CatalogMaterial, MaterialService } from '../../core/services/material.service';
+import { DirectoryEntry, DirectoryService } from '../../core/services/directory.service';
+import { Lookup, LookupService, ServiceType } from '../../core/services/lookup.service';
+import { multiply, paiseToRupees, quantityToMilli, rateToPaise } from '../../core/money';
 import { ServiceProviderService } from '../../core/services/service-provider.service';
 
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
@@ -54,31 +56,27 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 })
 export class WorksComponent implements OnInit, OnDestroy {
   @ViewChild('stepper') stepper!: StepperComponent;
-  private materialDefaultsSub!: Subscription;
+  private catalogSub!: Subscription;
   private directorySub!: Subscription;
-  contractorOptions: string[] = [];
-  contractorRates: Record<string, number> = {};
+  contractorOptions: DirectoryEntry[] = [];
+  categoryOptions: Lookup[] = [];
+  serviceTypeOptions: ServiceType[] = [];
+  materialOptions: CatalogMaterial[] = [];
+  unitOptions: Lookup[] = [];
 
   isSaving = false;
+  errorMessage = '';
   works: Project[] = [];
 
-  // Drawer & Stepper State
   isDrawerVisible = false;
-  // activeTab = 0;
   currentWorkId: number | null = null;
   currentEstimations: ProjectEstimation[] = [];
 
-  // Forms
   workForm!: FormGroup;
   estimationForm!: FormGroup;
 
-  dynamicMaterialOptions: string[] = [];
-  dynamicPriceDefaults: Record<string, number> = {};
-
-  // 2. NEW: Price Manager State
-  isPriceDrawerVisible = false;
-  newMaterialName = '';
-  newMaterialPrice = 0;
+  projectTotalPreviewPaise = 0;
+  estimationTotalPreviewPaise = 0;
 
   constructor(
     private fb: FormBuilder,
@@ -86,28 +84,20 @@ export class WorksComponent implements OnInit, OnDestroy {
     private materialService: MaterialService,
     private directoryService: DirectoryService,
     private serviceProviderService: ServiceProviderService,
+    private lookupService: LookupService,
     private cdr: ChangeDetectorRef,
   ) {}
 
   async ngOnInit() {
     this.initForms();
-    this.materialDefaultsSub =
-      this.materialService.materialDefaultsChanged$.subscribe(() =>
-        this.loadMasterData(),
-      );
+    this.catalogSub = this.materialService.catalogChanged$.subscribe(() =>
+      this.loadMasterData(),
+    );
     this.directorySub = this.directoryService.entriesChanged$.subscribe(
-      async ({ kind, previousName, name }) => {
+      async ({ kind }) => {
         if (kind !== 'contractors') return;
-        if (previousName && name) {
-          if (this.workForm.get('contractorName')?.value === previousName) {
-            this.workForm.patchValue(
-              { contractorName: name },
-              { emitEvent: false },
-            );
-          }
-          await this.loadWorks();
-        }
         await this.loadContractorDefaults();
+        await this.loadWorks();
       },
     );
     await Promise.all([this.loadMasterData(), this.loadContractorDefaults()]);
@@ -118,53 +108,48 @@ export class WorksComponent implements OnInit, OnDestroy {
     this.workForm = this.fb.group({
       id: [null],
       name: [null, Validators.required],
-      contractorName: [null, Validators.required],
-      serviceProviderCategory: ['General', Validators.required],
-      serviceType: ['Sq Ft', Validators.required],
+      contractorId: [null, Validators.required],
+      serviceProviderCategoryId: [null, Validators.required],
+      serviceTypeId: [null, Validators.required],
       serviceRate: [0, Validators.required],
       serviceQty: [1, Validators.required],
-      totalServiceCharge: [0],
     });
 
-    // Auto-calculate Total Service Charge
-    this.workForm.valueChanges.subscribe((val) => {
-      this.workForm.patchValue(
-        { totalServiceCharge: (val.serviceRate || 0) * (val.serviceQty || 0) },
-        { emitEvent: false },
-      );
-    });
-
-    this.workForm.get('contractorName')?.valueChanges.subscribe(() => {
-      this.applyContractorRate();
-    });
-    this.workForm.get('serviceType')?.valueChanges.subscribe(() => {
-      this.applyContractorRate();
-    });
+    this.workForm.valueChanges.subscribe(() => this.updateProjectPreview());
+    this.workForm.get('contractorId')?.valueChanges.subscribe(() => this.applyContractorRate());
+    this.workForm.get('serviceTypeId')?.valueChanges.subscribe(() => this.applyContractorRate());
 
     this.estimationForm = this.fb.group({
-      materialName: [null, Validators.required],
+      materialId: [null, Validators.required],
       qty: [null, Validators.required],
-      unit: [null, Validators.required],
+      unitId: [null, Validators.required],
       unitPrice: [0, Validators.required],
-      totalCost: [0, Validators.required],
     });
-
-    this.estimationForm.get('materialName')?.valueChanges.subscribe((mat) => {
-      if (mat && this.dynamicPriceDefaults[mat] !== undefined) {
-        this.estimationForm.patchValue(
-          { unitPrice: this.dynamicPriceDefaults[mat] },
-          { emitEvent: true },
-        );
+    this.estimationForm.get('materialId')?.valueChanges.subscribe((id) => {
+      const material = this.materialOptions.find((m) => m.id === id);
+      if (material) {
+        this.estimationForm.patchValue({ unitPrice: paiseToRupees(material.defaultPricePaise) });
       }
     });
+    this.estimationForm.valueChanges.subscribe(() => this.updateEstimationPreview());
+  }
 
-    // Auto-calculate Total Cost
-    this.estimationForm
-      .get('qty')
-      ?.valueChanges.subscribe(() => this.calculateEstTotal());
-    this.estimationForm
-      .get('unitPrice')
-      ?.valueChanges.subscribe(() => this.calculateEstTotal());
+  private updateProjectPreview() {
+    const v = this.workForm.getRawValue();
+    try {
+      this.projectTotalPreviewPaise = multiply(rateToPaise(v.serviceRate ?? 0), quantityToMilli(v.serviceQty ?? 0));
+    } catch {
+      this.projectTotalPreviewPaise = 0;
+    }
+  }
+
+  private updateEstimationPreview() {
+    const v = this.estimationForm.getRawValue();
+    try {
+      this.estimationTotalPreviewPaise = multiply(rateToPaise(v.unitPrice ?? 0), quantityToMilli(v.qty ?? 0));
+    } catch {
+      this.estimationTotalPreviewPaise = 0;
+    }
   }
 
   async loadWorks() {
@@ -173,22 +158,18 @@ export class WorksComponent implements OnInit, OnDestroy {
   }
 
   async loadMasterData() {
-    this.dynamicPriceDefaults =
-      await this.materialService.getMaterialDefaults();
-    this.dynamicMaterialOptions = Object.keys(this.dynamicPriceDefaults);
+    [this.materialOptions, this.unitOptions, this.categoryOptions, this.serviceTypeOptions] = await Promise.all([
+      this.materialService.getCatalog(),
+      this.lookupService.getUnits(),
+      this.lookupService.getServiceProviderCategories(),
+      this.lookupService.getServiceTypes(),
+    ]);
     this.cdr.detectChanges();
   }
 
   async loadContractorDefaults() {
     try {
-      const contractors = await this.serviceProviderService.getEntries();
-      this.contractorOptions = contractors.map((contractor) => contractor.name);
-      this.contractorRates = Object.fromEntries(
-        contractors.map((contractor) => [
-          contractor.name,
-          contractor.defaultRate,
-        ]),
-      );
+      this.contractorOptions = await this.serviceProviderService.getEntries();
       this.cdr.markForCheck();
     } catch (error) {
       console.error('Failed to load contractors', error);
@@ -197,154 +178,133 @@ export class WorksComponent implements OnInit, OnDestroy {
   }
 
   private applyContractorRate() {
-    const name = this.workForm.get('contractorName')?.value;
-    const rate = this.contractorRates[name];
-    if (
-      this.workForm.get('serviceType')?.value === 'Sq Ft' &&
-      rate !== undefined
-    ) {
-      this.workForm.patchValue({ serviceRate: rate });
+    const contractor = this.contractorOptions.find(
+      (c) => c.id === this.workForm.get('contractorId')?.value,
+    );
+    const type = this.serviceTypeOptions.find(
+      (t) => t.id === this.workForm.get('serviceTypeId')?.value,
+    );
+    if (contractor && type?.appliesContractorDefaultRate) {
+      this.workForm.patchValue({ serviceRate: paiseToRupees(contractor.defaultRatePaise) });
     }
+  }
+
+  private defaultServiceTypeId(): number | null {
+    return this.serviceTypeOptions.find((t) => t.appliesContractorDefaultRate)?.id
+      ?? this.serviceTypeOptions[0]?.id ?? null;
+  }
+
+  private defaultCategoryId(): number | null {
+    return this.categoryOptions.find((c) => c.name === 'General')?.id ?? null;
   }
 
   openNewWork() {
     this.workForm.reset({
-      serviceType: 'Sq Ft',
+      serviceTypeId: this.defaultServiceTypeId(),
+      serviceProviderCategoryId: this.defaultCategoryId(),
       serviceRate: 0,
       serviceQty: 1,
-      totalServiceCharge: 0,
     });
+    this.errorMessage = '';
     this.currentWorkId = null;
     this.currentEstimations = [];
     this.estimationForm.reset();
-    // Reset stepper to first step
     this.stepper?.selectStepByIndex(0);
     this.isDrawerVisible = true;
   }
 
   async saveWorkStep() {
     if (this.workForm.invalid || this.isSaving) return;
-    if (this.workForm.valid) {
-      this.isSaving = true;
-      try {
-        const val = this.workForm.getRawValue();
-        if (this.currentWorkId !== null) {
-          await this.projectService.updateProject({
-            ...val,
-            id: this.currentWorkId,
-          });
-        } else {
-          this.currentWorkId = await this.projectService.addProject(val);
-          this.workForm.patchValue({ id: this.currentWorkId });
-        }
-
-        await this.loadWorks();
-
-        // Move to Step 2: Estimations
-        this.stepper.selectStepByIndex(1);
-        this.cdr.detectChanges();
-      } finally {
-        this.isSaving = false;
-      }
-    }
-  }
-  // 3. Math Helper
-  calculateEstTotal() {
-    const qty = this.estimationForm.get('qty')?.value || 0;
-    const price = this.estimationForm.get('unitPrice')?.value || 0;
-    this.estimationForm.patchValue(
-      { totalCost: qty * price },
-      { emitEvent: false },
-    );
-  }
-
-  // 4. Update the Save method to enforce the math
-  async addEstimation() {
-    if (this.estimationForm.valid && this.currentWorkId) {
-      const val = this.estimationForm.getRawValue();
-      const estimation: ProjectEstimation = {
-        ...val,
-        projectId: this.currentWorkId,
-        totalCost: val.qty * val.unitPrice,
+    this.isSaving = true;
+    this.errorMessage = '';
+    try {
+      const val = this.workForm.getRawValue();
+      const input = {
+        name: val.name,
+        contractorId: val.contractorId,
+        serviceTypeId: val.serviceTypeId,
+        serviceProviderCategoryId: val.serviceProviderCategoryId,
+        serviceRatePaise: rateToPaise(val.serviceRate, 'Rate'),
+        serviceQtyMilli: quantityToMilli(val.serviceQty, 'Quantity'),
       };
+      if (this.currentWorkId !== null) {
+        await this.projectService.updateProject({ ...input, id: this.currentWorkId });
+      } else {
+        this.currentWorkId = await this.projectService.addProject(input);
+        this.workForm.patchValue({ id: this.currentWorkId });
+      }
 
-      await this.projectService.addEstimation(estimation);
-      this.estimationForm.reset();
-
-      this.currentEstimations =
-        await this.projectService.getEstimationsForProject(this.currentWorkId);
+      await this.loadWorks();
+      this.stepper.selectStepByIndex(1);
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not save the project.';
+    } finally {
+      this.isSaving = false;
       this.cdr.detectChanges();
     }
+  }
+
+  async addEstimation() {
+    if (!this.estimationForm.valid || !this.currentWorkId) return;
+    this.errorMessage = '';
+    try {
+      const val = this.estimationForm.getRawValue();
+      await this.projectService.addEstimation({
+        projectId: this.currentWorkId,
+        materialId: val.materialId,
+        unitId: val.unitId,
+        quantityMilli: quantityToMilli(val.qty, 'Quantity'),
+        unitPricePaise: rateToPaise(val.unitPrice, 'Unit price'),
+      });
+      this.estimationForm.reset();
+      this.currentEstimations = await this.projectService.getEstimationsForProject(this.currentWorkId);
+      await this.loadWorks();
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not add the estimate.';
+    }
+    this.cdr.detectChanges();
   }
 
   async removeEstimation(id: number) {
     await this.projectService.deleteEstimation(id);
     if (this.currentWorkId) {
-      this.currentEstimations =
-        await this.projectService.getEstimationsForProject(this.currentWorkId);
+      this.currentEstimations = await this.projectService.getEstimationsForProject(this.currentWorkId);
+      await this.loadWorks();
       this.cdr.detectChanges();
     }
   }
 
-  // 2. Add the Edit trigger
   async editProject(work: Project) {
-    this.workForm.reset();
-    this.workForm.patchValue(work, { emitEvent: false });
     if (work.id === undefined) return;
+    this.workForm.reset();
+    this.workForm.patchValue(
+      {
+        id: work.id,
+        name: work.name,
+        contractorId: work.contractorId,
+        serviceProviderCategoryId: work.serviceProviderCategoryId,
+        serviceTypeId: work.serviceTypeId,
+        serviceRate: paiseToRupees(work.serviceRatePaise),
+        serviceQty: work.serviceQty,
+      },
+      { emitEvent: false },
+    );
+    this.updateProjectPreview();
+    this.errorMessage = '';
     this.currentWorkId = work.id;
-
-    // Fetch the estimations for this project
-    this.currentEstimations =
-      await this.projectService.getEstimationsForProject(work.id);
-
-    // this.activeTab = 0; // Start at Step 1
+    this.currentEstimations = await this.projectService.getEstimationsForProject(work.id);
     this.isDrawerVisible = true;
     this.cdr.detectChanges();
   }
 
-  // 3. Add the Delete trigger
   async deleteProject(id: number) {
-    if (!id) return; // Guard clause
-
+    if (!id) return;
     await this.projectService.deleteProject(id);
-
-    // If the user just deleted the project they are currently looking at globally, reset the header
     if (this.projectService.activeProjectId$.value === id) {
       this.projectService.activeProjectId$.next(null);
     }
-
-    await this.loadWorks(); // Refresh the UI list
+    await this.loadWorks();
     this.cdr.detectChanges();
-  }
-
-  openPriceManager() {
-    this.isPriceDrawerVisible = true;
-  }
-
-  closePriceManager() {
-    this.isPriceDrawerVisible = false;
-    this.newMaterialName = '';
-  }
-
-  async saveUpdatedPrices() {
-    // Save all existing modified prices
-    for (const mat of this.dynamicMaterialOptions) {
-      await this.materialService.saveMaterialDefault(
-        mat,
-        this.dynamicPriceDefaults[mat],
-      );
-    }
-
-    // Save new material if typed in
-    if (this.newMaterialName && this.newMaterialPrice > 0) {
-      await this.materialService.saveMaterialDefault(
-        this.newMaterialName,
-        this.newMaterialPrice,
-      );
-    }
-
-    await this.loadMasterData(); // Refresh arrays
-    this.closePriceManager();
   }
 
   closeDrawer() {
@@ -355,6 +315,6 @@ export class WorksComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.directorySub?.unsubscribe();
-    this.materialDefaultsSub?.unsubscribe();
+    this.catalogSub?.unsubscribe();
   }
 }

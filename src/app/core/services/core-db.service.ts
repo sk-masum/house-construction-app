@@ -1,9 +1,16 @@
 import { Injectable } from '@angular/core';
 import { createClient, Client, Transaction } from '@libsql/client/web';
 import { environment } from '../../../environments/environment';
-import { migrateDirectoryCategories } from './directory-category-migration';
-import { migrateRetailers } from './retailer-migration';
-import { migrateDirectoryIds } from './directory-id-migration';
+
+/** Schema version this build of the app is written for (see database/schema.sql). */
+export const REQUIRED_SCHEMA_VERSION = 1;
+
+export class IncompatibleSchemaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IncompatibleSchemaError';
+  }
+}
 
 @Injectable({ providedIn: 'root' })
 export class CoreDbService {
@@ -15,135 +22,56 @@ export class CoreDbService {
   }
 
   private async initDb(): Promise<void> {
+    this.db = createClient({
+      url: environment.tursoUrl,
+      authToken: environment.tursoToken,
+    });
+    await this.verifySchema();
+  }
+
+  // The app never creates or alters tables. It only checks that the database was migrated to the
+  // schema it was built for (database/README.md) and refuses to run otherwise.
+  private async verifySchema(): Promise<void> {
+    let version: number | null;
+    let meta: Record<string, string>;
     try {
-      this.db = createClient({
-        url: environment.tursoUrl,
-        authToken: environment.tursoToken,
-      });
-
-      console.log('Connected to Turso successfully.');
-
-      await this.createTables();
-    } catch (err) {
-      console.error('Turso initialization failed', err);
-      throw err;
+      const [versionResult, metaResult] = await this.db.batch([
+        'SELECT MAX(version) AS version FROM schema_migrations',
+        'SELECT key, value FROM database_meta',
+      ], 'read');
+      const raw = versionResult.rows[0]?.['version'];
+      version = raw === null || raw === undefined ? null : Number(raw);
+      meta = Object.fromEntries(metaResult.rows.map((row) => [String(row['key']), String(row['value'])]));
+    } catch (error) {
+      console.error('Schema check failed', error);
+      throw new IncompatibleSchemaError(
+        'The database has not been migrated to the ID-based schema this version of SiteLedger needs. ' +
+        'Apply database/migrations/001_id_based_schema as described in database/README.md, or use the matching app release.',
+      );
     }
+    if (version !== REQUIRED_SCHEMA_VERSION) {
+      throw new IncompatibleSchemaError(
+        `The database schema version is ${version ?? 'unknown'} but this app needs ${REQUIRED_SCHEMA_VERSION}. Deploy the matching release.`,
+      );
+    }
+    if (meta['currency'] !== 'INR' || meta['money_unit'] !== 'paise' || meta['quantity_scale'] !== '1000') {
+      throw new IncompatibleSchemaError('The database uses money or quantity units this app does not support.');
+    }
+    await this.assertForeignKeys(this.db);
   }
 
-  private async createTables() {
-    await migrateRetailers(this.db);
-    const schema = `
-      CREATE TABLE IF NOT EXISTS material_defaults (name TEXT PRIMARY KEY, price REAL);
-
-      CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY);
-
-      CREATE TABLE IF NOT EXISTS retailers (
-        name TEXT PRIMARY KEY,
-        category TEXT NOT NULL DEFAULT 'General',
-        deliveryCharge REAL NOT NULL DEFAULT 0 CHECK(deliveryCharge >= 0),
-        phone TEXT
-      );
-
-      CREATE TABLE IF NOT EXISTS contractors (
-        name TEXT PRIMARY KEY,
-        category TEXT NOT NULL DEFAULT 'General',
-        sqftRate REAL NOT NULL DEFAULT 0 CHECK(sqftRate >= 0),
-        phone TEXT
-      );
-      
-      CREATE TABLE IF NOT EXISTS materials (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, qty REAL, unitPrice REAL, totalPrice REAL,
-        deliveryDate TEXT, retailerName TEXT, deliveryCharge REAL DEFAULT 0, projectId INTEGER DEFAULT NULL
-      );
-      
-      CREATE TABLE IF NOT EXISTS transactions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL, dateTime TEXT, provider TEXT, receiver TEXT, projectId INTEGER DEFAULT NULL
-      );
-      
-      CREATE TABLE IF NOT EXISTS contractor_bills (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, contractorName TEXT, projectDesc TEXT, qty REAL, rate REAL, totalAmount REAL, billDate TEXT, projectId INTEGER DEFAULT NULL
-      );
-      
-      CREATE TABLE IF NOT EXISTS projects (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contractorName TEXT, serviceProviderCategory TEXT DEFAULT 'General', serviceType TEXT, serviceRate REAL, serviceQty REAL, totalServiceCharge REAL
-      );
-      
-      CREATE TABLE IF NOT EXISTS project_estimations (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, projectId INTEGER, materialName TEXT, qty REAL, unit TEXT, unitPrice REAL DEFAULT 0, totalCost REAL DEFAULT 0,
-        FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE
-      );
-    `;
-    await this.db.executeMultiple(schema);
-
-    await migrateDirectoryIds(this.db);
-    await migrateDirectoryCategories(this.db);
-
-    const needsDirectorySeed = `NOT EXISTS (
-      SELECT 1 FROM app_migrations WHERE name = 'directory-defaults-v1'
-    )`;
-
-    await this.db.batch([`
-      INSERT OR IGNORE INTO retailers (name, deliveryCharge)
-      SELECT column1, column2 FROM (VALUES ('SS', 160), ('Nice', 150), ('KGN', 300))
-      WHERE ${needsDirectorySeed}
-    `, `
-      INSERT OR IGNORE INTO retailers (name, deliveryCharge)
-      SELECT DISTINCT TRIM(retailerName), 0 FROM materials
-      WHERE TRIM(COALESCE(retailerName, '')) <> '' AND ${needsDirectorySeed}
-    `, `
-      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
-      SELECT DISTINCT TRIM(p.contractorName), 'General',
-        COALESCE((
-          SELECT serviceRate FROM projects latest
-          WHERE TRIM(latest.contractorName) = TRIM(p.contractorName)
-            AND latest.serviceType = 'Sq Ft' AND latest.serviceRate >= 0
-          ORDER BY latest.id DESC LIMIT 1
-        ), 0)
-      FROM projects p
-      WHERE TRIM(COALESCE(p.contractorName, '')) <> '' AND ${needsDirectorySeed}
-    `, `
-      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
-      SELECT DISTINCT TRIM(contractorName), 'General', 0 FROM contractor_bills
-      WHERE TRIM(COALESCE(contractorName, '')) <> '' AND ${needsDirectorySeed}
-    `, `
-      INSERT OR IGNORE INTO contractors (name, category, sqftRate)
-      SELECT 'Sukhchand', 'General', 0 WHERE ${needsDirectorySeed}
-    `, `
-      INSERT OR IGNORE INTO app_migrations (name) VALUES ('directory-defaults-v1')
-    `], 'write');
-
-    // Seed Material Defaults if empty
-    const res = await this.db.execute(
-      'SELECT COUNT(*) as c FROM material_defaults',
-    );
-    const count = Number(res.rows[0]['c']);
-
-    if (count === 0) {
-      const initial = [
-        ['Cement', 370],
-        ['Bricks', 12.5],
-        ['Sand', 1900],
-        ['Stone', 1900],
-        ['8 Bar', 336],
-        ['10 Bar', 520],
-        ['12 Bar', 742],
-        ['7x7 Ring', 12.5],
-      ];
-      for (const [name, price] of initial) {
-        await this.db.execute({
-          sql: 'INSERT INTO material_defaults (name, price) VALUES (?, ?)',
-          args: [name, price], // Turso uses 'args' instead of 'bind'
-        });
-      }
+  private async assertForeignKeys(executor: Pick<Client, 'execute'> | Transaction): Promise<void> {
+    const result = await executor.execute('SELECT foreign_keys AS enabled FROM pragma_foreign_keys');
+    if (Number(result.rows[0]?.['enabled']) !== 1) {
+      throw new Error('Foreign key enforcement is off for this database connection. Refusing to continue.');
     }
   }
-
-  // --- CLEAN HELPER METHODS FOR FEATURE SERVICES ---
 
   async transaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
     await this.readyPromise;
     const transaction = await this.db.transaction('write');
     try {
+      await this.assertForeignKeys(transaction);
       const result = await work(transaction);
       await transaction.commit();
       return result;
@@ -169,7 +97,6 @@ export class CoreDbService {
   async insert(sql: string, args: any[] = []): Promise<number> {
     await this.readyPromise;
     const result = await this.db.execute({ sql, args });
-    // Turso natively provides the inserted ID, making this perfectly clean
     return Number(result.lastInsertRowid);
   }
 }

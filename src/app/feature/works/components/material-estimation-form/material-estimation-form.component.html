@@ -9,12 +9,12 @@
           {{ est.materialName }}
         </p>
         <p class="text-xs text-neutral-400 m-0">
-          {{ est.qty }} {{ est.unit }} &#64; ₹{{ est.unitPrice }}
+          {{ est.qty }} {{ est.unit }} &#64; ₹{{ est.unitPricePaise | paise: "1.0-2" }}
         </p>
       </div>
       <div class="flex items-center gap-4">
         <span class="text-emerald-400 font-bold"
-          >₹{{ est.totalCost | number: "1.0-0" }}</span
+          >₹{{ est.totalCostPaise | paise: "1.0-0" }}</span
         >
         <button
           (click)="removeEstimation.emit(est.id!)"
@@ -39,7 +39,7 @@
       >Total Est. Material Cost</span
     >
     <span class="text-lg font-bold text-emerald-400 m-0"
-      >₹{{ currentEstimationsTotal | number: "1.0-0" }}</span
+      >₹{{ currentEstimationsTotalPaise | paise: "1.0-0" }}</span
     >
   </div>
 }
@@ -56,8 +56,10 @@
   >
     <nz-form-item class="mb-3 inline-grid w-full">
       <app-select
-        formControlName="materialName"
-        [options]="dynamicMaterialOptions"
+        formControlName="materialId"
+        [options]="materialOptions"
+        valueKey="id"
+        labelKey="name"
         placeholder="Select Material (e.g., Cement)"
       ></app-select>
     </nz-form-item>
@@ -72,8 +74,10 @@
       </nz-form-item>
       <nz-form-item class="mb-0 inline-grid w-full">
         <app-select
-          formControlName="unit"
-          [options]="UNIT_OPTIONS"
+          formControlName="unitId"
+          [options]="unitOptions"
+          valueKey="id"
+          labelKey="name"
           placeholder="Unit"
         ></app-select>
       </nz-form-item>
@@ -82,9 +86,13 @@
     <div class="flex justify-between items-center mb-4 px-1">
       <span class="text-xs text-neutral-400 uppercase">Est. Cost</span>
       <span class="text-emerald-400 font-bold"
-        >₹{{ estimationForm.get("totalCost")?.value | number: "1.0-0" }}</span
+        >₹{{ totalPreviewPaise | paise: "1.0-0" }}</span
       >
     </div>
+
+    @if (errorMessage) {
+      <p class="text-red-500 text-xs mb-3">{{ errorMessage }}</p>
+    }
 
     <button
       nz-button

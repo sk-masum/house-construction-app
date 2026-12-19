@@ -1,16 +1,19 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { ProjectEstimation } from '../../../../core/services/project.service';
-import { DecimalPipe } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { TextfieldComponent } from '../../../../shared/components/textfield/textfield.component';
+import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
+import { CatalogMaterial } from '../../../../core/services/material.service';
+import { Lookup } from '../../../../core/services/lookup.service';
+import { sum } from '../../../../core/money';
 
 @Component({
   selector: 'app-material-estimation-form',
   standalone: true,
   imports: [
-    DecimalPipe,
+    PaisePipe,
     NzFormModule,
     ReactiveFormsModule,
     SelectComponent,
@@ -20,20 +23,18 @@ import { TextfieldComponent } from '../../../../shared/components/textfield/text
   styleUrl: './material-estimation-form.component.scss',
 })
 export class MaterialEstimationFormComponent {
-  readonly UNIT_OPTIONS = ['Bags', 'Pcs', 'VC', 'Kg', 'Ton'];
-
   @Input({ required: true }) currentEstimations: ProjectEstimation[] = [];
   @Input({ required: true }) estimationForm!: FormGroup;
-  @Input({ required: true }) dynamicMaterialOptions: string[] = [];
+  @Input({ required: true }) materialOptions: CatalogMaterial[] = [];
+  @Input({ required: true }) unitOptions: Lookup[] = [];
+  @Input() totalPreviewPaise = 0;
+  @Input() errorMessage = '';
 
   @Output() removeEstimation = new EventEmitter<number>();
   @Output() addEstimation = new EventEmitter<void>();
   @Output() closeDrawer = new EventEmitter<void>();
 
-  get currentEstimationsTotal(): number {
-    return this.currentEstimations.reduce(
-      (sum, est) => sum + (est.totalCost || 0),
-      0,
-    );
+  get currentEstimationsTotalPaise(): number {
+    return sum(this.currentEstimations, (est) => est.totalCostPaise);
   }
 }

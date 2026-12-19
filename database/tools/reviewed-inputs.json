@@ -1,0 +1,35 @@
+{
+  "_comment": "Reviewed identity inputs for migration 001, prepared from the inspected live data. Re-inspect with 01_inventory_report.sql at cutover and edit this file if anything changed, then run: node database/tools/build-migration-package.mjs",
+  "providers": [
+    {
+      "text": "Cash",
+      "label": "Cash"
+    },
+    {
+      "text": "Gpay",
+      "label": "Gpay"
+    },
+    {
+      "text": "Phonepe",
+      "label": "Phonepe"
+    },
+    {
+      "text": "Ruhi’s Gpay",
+      "label": "Ruhi’s Gpay"
+    },
+    {
+      "text": "Slice",
+      "label": "Slice"
+    },
+    {
+      "text": "Slice CC",
+      "label": "Slice CC"
+    }
+  ],
+  "archived": [],
+  "receiverOverrides": [],
+  "perUnitMaterials": [
+    "Sand",
+    "Stone"
+  ]
+}

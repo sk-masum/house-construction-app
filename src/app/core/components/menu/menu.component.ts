@@ -121,13 +121,21 @@ export class MenuComponent {
     this.isImporting = true;
 
     try {
-      const projectName = await this.backupService.importProjectFromFile(file);
+      const plan = await this.backupService.planImport(file);
+      for (const conflict of plan.conflicts) {
+        if (conflict.resolution !== null) continue;
+        const link = confirm(
+          `"${conflict.name}" already exists as a ${conflict.kind}. OK = link this project's records to the existing one, Cancel = create a separate new one.`,
+        );
+        conflict.resolution = link ? conflict.matches[0].id : 'create';
+      }
+      const projectName = await this.backupService.commitImport(plan);
       this.isMenuOpen = false;
       alert(`Successfully imported: ${projectName}`);
     } catch (error) {
       console.error('Import failed', error);
       alert(
-        'Failed to import project. Ensure it is a valid SiteLedger JSON backup.',
+        `Failed to import project. ${error instanceof Error ? error.message : 'Ensure it is a valid SiteLedger JSON backup.'}`,
       );
     } finally {
       input.value = '';

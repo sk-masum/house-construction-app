@@ -2,23 +2,23 @@
   <!-- 1. CRITICAL: Outstanding Balance -->
   <app-dashboard-balance
     [activeProject]="activeProject"
-    [outstandingBalance]="outstandingBalance"
+    [outstandingBalancePaise]="outstandingBalancePaise"
     [isAdvance]="isAdvance"
   ></app-dashboard-balance>
 
   <!-- 2. MATERIALS OVERVIEW: Charts & Progress -->
   <app-materials-overview
     [progressData]="progressData"
-    [totalEstimatedCost]="totalEstimatedMaterialCost"
-    [totalSpentCost]="totalMaterialCost"
+    [totalEstimatedCostPaise]="totalEstimatedMaterialCostPaise"
+    [totalSpentCostPaise]="totalMaterialCostPaise"
   ></app-materials-overview>
 
   <!-- 3. COMBINED: Budget Comparison (Estimation vs Current Purchase) -->
   <app-budget-comparison
-    [totalEstimatedMaterialCost]="totalEstimatedMaterialCost"
-    [totalMaterialCost]="totalMaterialCost"
-    [totalServiceCharge]="totalServiceCharge"
-    [contractorPaid]="contractorPaid"
+    [totalEstimatedMaterialCostPaise]="totalEstimatedMaterialCostPaise"
+    [totalMaterialCostPaise]="totalMaterialCostPaise"
+    [totalServiceChargePaise]="totalServiceChargePaise"
+    [contractorPaidPaise]="contractorPaidPaise"
   ></app-budget-comparison>
 
   <!-- 4. CONTEXT: Recent Activity Timeline -->

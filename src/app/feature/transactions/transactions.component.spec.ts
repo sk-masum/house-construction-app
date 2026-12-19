@@ -4,8 +4,6 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
 import { ProjectService } from '../../core/services/project.service';
 import { DirectoryService } from '../../core/services/directory.service';
-import { RetailerService } from '../../core/services/retailer.service';
-import { ServiceProviderService } from '../../core/services/service-provider.service';
 import {
   Transaction,
   TransactionService,
@@ -21,10 +19,12 @@ describe('TransactionsComponent', () => {
       {
         id: 1,
         projectId: 7,
-        amount: 1250,
+        amountPaise: 125000,
         dateTime: '2026-01-02T00:00:00.000Z',
-        provider: 'Owner',
-        receiver: 'SS',
+        providerPartyId: 1,
+        providerName: 'Owner',
+        receiverPartyId: 2,
+        receiverName: 'SS',
       },
     ];
     getFilteredTransactions = jasmine
@@ -40,16 +40,18 @@ describe('TransactionsComponent', () => {
         },
         {
           provide: TransactionService,
-          useValue: { getFilteredTransactions },
+          useValue: {
+            getFilteredTransactions,
+            getReceiverOptions: jasmine.createSpy().and.resolveTo([]),
+            getProviderOptions: jasmine.createSpy().and.resolveTo([]),
+          },
         },
         {
           provide: DirectoryService,
           useValue: {
-            entriesChanged$: new Subject(),
+            entriesChanged$: new Subject<{ kind: string }>(),
           },
         },
-        { provide: RetailerService, useValue: { getEntries: jasmine.createSpy().and.resolveTo([]) } },
-        { provide: ServiceProviderService, useValue: { getEntries: jasmine.createSpy().and.resolveTo([]) } },
       ],
     }).compileComponents();
 
@@ -68,7 +70,7 @@ describe('TransactionsComponent', () => {
       sortOrder: 'desc',
     });
     expect(component.receiverGroups).toEqual([
-      { name: 'SS', count: 1, totalAmount: 1250 },
+      { partyId: 2, name: 'SS', count: 1, totalAmountPaise: 125000 },
     ]);
   });
 });

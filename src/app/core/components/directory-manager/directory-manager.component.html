@@ -1,7 +1,7 @@
 <nz-drawer
   [nzVisible]="listing.isEditorVisible"
   nzPlacement="bottom"
-  [nzTitle]="(listing.editingName !== null ? 'Edit ' : 'Add ') + (listing.kind === 'retailers' ? 'Retailer' : 'Service Provider')"
+  [nzTitle]="(listing.editingId !== null ? 'Edit ' : 'Add ') + (listing.kind === 'retailers' ? 'Retailer' : 'Service Provider')"
   nzHeight="auto"
   [nzClosable]="!listing.isSaving"
   [nzMaskClosable]="!listing.isSaving"
@@ -28,7 +28,7 @@
               (ngModelChange)="listing.selectRetailerType($event)"
               class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 text-white rounded-md text-base focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
             >
-              @for (type of RETAILER_TYPES; track type) {
+              @for (type of listing.categories; track type) {
                 <option [ngValue]="type">{{ type }}</option>
               }
               <option [ngValue]="null">Other</option>
@@ -55,7 +55,7 @@
               [(ngModel)]="listing.newCategory"
               class="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 text-white rounded-md text-base focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
             >
-              @for (cat of CONTRACTOR_CATEGORIES; track cat) {
+              @for (cat of listing.categories; track cat) {
                 <option [value]="cat">{{ cat }}</option>
               }
             </select>
@@ -72,17 +72,11 @@
           <sk-textfield name="deliveryCharge" [(ngModel)]="listing.newRate" type="number" placeholder="0"></sk-textfield>
         </label>
 
-        @if (listing.editingName !== null && listing.newName.trim() !== listing.editingName) {
-          <p class="text-xs text-amber-400 mb-4">
-            Matching historical names will be updated when you save.
-          </p>
-        }
-
         <button type="submit" class="theme-action-button mt-4 sticky bottom-4 block w-full" [disabled]="!listing.newName.trim()">
           {{
             listing.isSaving
               ? "Saving..."
-              : listing.editingName !== null
+              : listing.editingId !== null
                 ? "Save Changes"
                 : "Add " + (listing.kind === "retailers" ? "Retailer" : "Service Provider")
           }}

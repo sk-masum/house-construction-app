@@ -4,9 +4,9 @@
       <p>No retailers found.</p>
     </div>
   }
-  @for (group of retailerGroups; track group.name) {
+  @for (group of retailerGroups; track group.retailerId) {
     <div
-      (click)="openDetail(group.name, 'retailer')"
+      (click)="openDetail(group)"
       class="bg-neutral-800 p-4 rounded-xl border border-neutral-700 shadow-sm flex flex-col active:bg-neutral-700 transition-colors cursor-pointer"
     >
       <div class="flex justify-between items-start mb-3">
@@ -34,7 +34,7 @@
             Total Bill
           </p>
           <p class="text-sm font-semibold text-white m-0">
-            ₹{{ group.totalPrice | number: "1.0-0" }}
+            ₹{{ group.totalPricePaise | paise: "1.0-0" }}
           </p>
         </div>
 
@@ -42,7 +42,7 @@
         <div class="text-center">
           <p class="text-[10px] text-neutral-500 uppercase m-0 mb-1">Paid</p>
           <p class="text-sm font-semibold text-emerald-400 m-0">
-            ₹{{ group.totalPaid | number: "1.0-0" }}
+            ₹{{ group.totalPaidPaise | paise: "1.0-0" }}
           </p>
         </div>
 
@@ -54,15 +54,15 @@
           <p
             class="text-sm font-bold m-0"
             [ngClass]="
-              group.dueAmount <= 0 ? 'text-emerald-400' : 'text-red-400'
+              group.dueAmountPaise <= 0 ? 'text-emerald-400' : 'text-red-400'
             "
           >
             ₹{{
-              (group.dueAmount > 0 ? group.dueAmount : group.dueAmount * -1)
-                | number: "1.0-0"
+              (group.dueAmountPaise > 0 ? group.dueAmountPaise : -group.dueAmountPaise)
+                | paise: "1.0-0"
             }}
 
-            @if (group.dueAmount < 0) {
+            @if (group.dueAmountPaise < 0) {
               <span class="text-[10px] ml-1 font-normal text-emerald-400/80"
                 >(Adv)</span
               >

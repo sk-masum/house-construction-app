@@ -30,7 +30,7 @@
           <div class="min-w-0">
             <p class="text-[10px] uppercase tracking-wider text-neutral-400 m-0 mb-1">Default rate per sqft</p>
             <p class="text-sm font-semibold text-emerald-400 m-0 break-words">
-              ₹{{ entry.defaultRate | number: "1.0-2" }}
+              ₹{{ entry.defaultRatePaise | paise: "1.0-2" }}
             </p>
           </div>
         </div>
@@ -47,35 +47,30 @@
     }
 
     @if (history; as details) {
-      @if (details.sharedRetailerName) {
-        <p role="alert" class="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-300 m-0">
-          This name is also used by a retailer. Name-matched payments may include retailer payments.
-        </p>
-      }
       <section class="surface-card rounded-2xl overflow-hidden">
         <div class="p-4 sm:p-5">
           <p class="text-[10px] uppercase tracking-wider text-neutral-400 m-0 mb-1">Across projects</p>
           <h2 class="text-base font-semibold text-white m-0">Project payment summary</h2>
           <div class="rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 mt-4">
-            <p class="text-xs font-medium text-emerald-200 m-0 mb-1">{{ details.balance < 0 ? "Advance" : "Project balance" }}</p>
+            <p class="text-xs font-medium text-emerald-200 m-0 mb-1">{{ details.balancePaise < 0 ? "Advance" : "Project balance" }}</p>
             <p class="text-2xl font-bold text-emerald-300 m-0 break-words">
-              ₹{{ (details.balance < 0 ? -details.balance : details.balance) | number: "1.0-2" }}
+              ₹{{ (details.balancePaise < 0 ? -details.balancePaise : details.balancePaise) | paise: "1.0-2" }}
             </p>
           </div>
           <div class="grid grid-cols-2 gap-4 mt-4">
             <div class="min-w-0">
               <p class="text-xs text-neutral-400 m-0 mb-1">Project service charges</p>
-              <p class="text-base font-semibold text-white m-0 break-words">₹{{ details.projectCharges | number: "1.0-2" }}</p>
+              <p class="text-base font-semibold text-white m-0 break-words">₹{{ details.projectChargesPaise | paise: "1.0-2" }}</p>
             </div>
             <div class="min-w-0">
               <p class="text-xs text-neutral-400 m-0 mb-1">Linked payments</p>
-              <p class="text-base font-semibold text-white m-0 break-words">₹{{ details.linkedPayments | number: "1.0-2" }}</p>
+              <p class="text-base font-semibold text-white m-0 break-words">₹{{ details.linkedPaymentsPaise | paise: "1.0-2" }}</p>
             </div>
           </div>
         </div>
         <p class="border-t border-neutral-700/70 px-4 py-3 text-xs leading-relaxed text-neutral-400 m-0 sm:px-5">
           Balance is project service charges minus linked payments. Unassigned payments
-          (₹{{ details.unassignedPayments | number: "1.0-2" }}), payments on other projects,
+          (₹{{ details.unassignedPaymentsPaise | paise: "1.0-2" }}), payments on other projects,
           and historical bills are excluded.
         </p>
       </section>
@@ -89,15 +84,11 @@
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <h3 class="min-w-0 text-sm font-semibold text-white m-0 break-words">{{ project.name }}</h3>
                   <p class="text-sm font-semibold text-emerald-400 m-0 break-words">
-                    @if (project.totalServiceCharge !== null) {
-                      ₹{{ project.totalServiceCharge | number: "1.0-2" }}
-                    } @else {
-                      Amount unavailable
-                    }
+                    ₹{{ project.totalServiceChargePaise | paise: "1.0-2" }}
                   </p>
                 </div>
                 <p class="text-xs text-neutral-400 m-0 mt-2">
-                  {{ project.serviceQty }} {{ project.serviceType }} &times; ₹{{ project.serviceRate | number: "1.0-2" }}
+                  {{ project.serviceQty }} {{ project.serviceType }} &times; ₹{{ project.serviceRatePaise | paise: "1.0-2" }}
                 </p>
                 <p class="text-xs text-neutral-400 m-0 mt-2">Service charge (included)</p>
               </article>
@@ -118,14 +109,10 @@
                     }
                   </h3>
                   <p class="text-sm font-semibold text-emerald-400 m-0 break-words">
-                    @if (payment.amount !== null) {
-                      ₹{{ payment.amount | number: "1.0-2" }}
-                    } @else {
-                      Amount unavailable
-                    }
+                    ₹{{ payment.amountPaise | paise: "1.0-2" }}
                   </p>
                 </div>
-                <p class="text-xs text-neutral-400 m-0 mt-2 break-words">From {{ payment.provider }}</p>
+                <p class="text-xs text-neutral-400 m-0 mt-2 break-words">From {{ payment.providerName }}</p>
                 <div class="flex flex-wrap items-center gap-2 border-t border-neutral-700/70 mt-3 pt-3">
                   <span class="rounded-md bg-neutral-700/60 px-2 py-1 text-xs text-neutral-200">{{ payment.scope === "linked" ? "Included" : "Excluded" }}</span>
                   <span class="min-w-0 max-w-full text-xs text-neutral-400 break-words">
@@ -149,13 +136,9 @@
             @for (bill of details.bills; track bill.id) {
               <article class="surface-card rounded-xl p-4">
                 <div class="flex flex-wrap items-start justify-between gap-2">
-                  <h3 class="min-w-0 text-sm font-semibold text-white m-0 break-words">{{ bill.projectDesc || "Bill" }}</h3>
+                  <h3 class="min-w-0 text-sm font-semibold text-white m-0 break-words">{{ bill.description || "Bill" }}</h3>
                   <p class="text-sm font-semibold text-emerald-400 m-0 break-words">
-                    @if (bill.totalAmount !== null) {
-                      ₹{{ bill.totalAmount | number: "1.0-2" }}
-                    } @else {
-                      Amount unavailable
-                    }
+                    ₹{{ bill.amountPaise | paise: "1.0-2" }}
                   </p>
                 </div>
                 @if (bill.billDate; as date) {

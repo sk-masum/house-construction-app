@@ -1,3 +1,18 @@
+@if (dbError(); as message) {
+  <main class="safe-area-view without-bottom-dock text-neutral-100 flex items-center justify-center px-4">
+    <section role="alert" class="surface-card rounded-2xl w-full max-w-none p-6">
+      <h1 class="text-xl font-bold text-red-400 m-0 mb-3">Database not ready</h1>
+      <p class="text-sm text-neutral-200 m-0 mb-3">
+        The database has not been migrated, or it is on a version this app does not support.
+        The app cannot run until this is fixed, so nothing has been loaded or changed.
+      </p>
+      <p class="text-sm text-red-300 m-0 mb-3 break-words">{{ message }}</p>
+      <p class="text-xs text-neutral-400 m-0">
+        Apply the database migrations, then reload this page.
+      </p>
+    </section>
+  </main>
+} @else {
 <app-header></app-header>
 <main class="safe-area-view text-neutral-100" [class.without-bottom-dock]="hideBottomDock()">
   <router-outlet></router-outlet>
@@ -38,4 +53,5 @@
       class="dock-icon"
     ></span>
   </sk-bottom-dock>
+}
 }

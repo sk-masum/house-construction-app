@@ -1,28 +1,109 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { CoreDbService } from './core-db.service';
+import {
+  add,
+  checkedAmount,
+  MAX_RATE_PAISE,
+  milliToQuantity,
+  MoneyError,
+  multiply,
+} from '../money';
 
+/** A project with its contractor and recorded service terms. Money is paise; quantities thousandths. */
 export interface Project {
   id?: number;
   name: string;
+  contractorId: number;
   contractorName: string;
-  serviceProviderCategory?: string;
+  serviceTypeId: number;
   serviceType: string;
-  serviceRate: number;
+  serviceProviderCategoryId: number;
+  serviceProviderCategory: string;
+  serviceRatePaise: number;
+  serviceQtyMilli: number;
   serviceQty: number;
-  totalServiceCharge: number;
-  totalEstimatedMaterialCost?: number;
-  grandTotal?: number;
+  totalServiceChargePaise: number;
+  totalEstimatedMaterialCostPaise?: number;
+  grandTotalPaise?: number;
+}
+
+export interface ProjectInput {
+  id?: number | null;
+  name: string;
+  contractorId: number;
+  serviceTypeId: number;
+  serviceProviderCategoryId: number;
+  serviceRatePaise: number;
+  serviceQtyMilli: number;
 }
 
 export interface ProjectEstimation {
   id?: number;
   projectId: number;
+  materialId: number;
   materialName: string;
-  qty: number;
+  unitId: number;
   unit: string;
-  unitPrice: number;
-  totalCost: number;
+  quantityMilli: number;
+  qty: number;
+  unitPricePaise: number;
+  totalCostPaise: number;
+}
+
+export interface ProjectEstimationInput {
+  projectId: number;
+  materialId: number;
+  unitId: number;
+  quantityMilli: number;
+  unitPricePaise: number;
+}
+
+const PROJECT_COLUMNS = `
+  SELECT p.id AS id, p.name AS name, p.contractor_id AS contractorId, cp.display_name AS contractorName,
+         p.service_type_id AS serviceTypeId, st.name AS serviceType,
+         p.service_provider_category_id AS serviceProviderCategoryId, sc.name AS serviceProviderCategory,
+         p.service_rate_paise AS serviceRatePaise, p.service_qty_milli AS serviceQtyMilli,
+         p.total_service_charge_paise AS totalServiceChargePaise`;
+const PROJECT_FROM = `
+  FROM projects p
+  JOIN contractors c ON c.id = p.contractor_id
+  JOIN parties cp ON cp.id = c.party_id
+  JOIN service_types st ON st.id = p.service_type_id
+  JOIN service_provider_categories sc ON sc.id = p.service_provider_category_id`;
+const PROJECT_SQL = `${PROJECT_COLUMNS}${PROJECT_FROM}`;
+
+function toProject(row: any): Project {
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    contractorId: Number(row.contractorId),
+    contractorName: String(row.contractorName),
+    serviceTypeId: Number(row.serviceTypeId),
+    serviceType: String(row.serviceType),
+    serviceProviderCategoryId: Number(row.serviceProviderCategoryId),
+    serviceProviderCategory: String(row.serviceProviderCategory),
+    serviceRatePaise: Number(row.serviceRatePaise),
+    serviceQtyMilli: Number(row.serviceQtyMilli),
+    serviceQty: milliToQuantity(Number(row.serviceQtyMilli)),
+    totalServiceChargePaise: Number(row.totalServiceChargePaise),
+  };
+}
+
+function toEstimation(row: any): ProjectEstimation {
+  const quantityMilli = Number(row.quantityMilli);
+  return {
+    id: Number(row.id),
+    projectId: Number(row.projectId),
+    materialId: Number(row.materialId),
+    materialName: String(row.materialName),
+    unitId: Number(row.unitId),
+    unit: String(row.unit),
+    quantityMilli,
+    qty: milliToQuantity(quantityMilli),
+    unitPricePaise: Number(row.unitPricePaise),
+    totalCostPaise: Number(row.totalCostPaise),
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -33,108 +114,108 @@ export class ProjectService {
   constructor(private coreDb: CoreDbService) {}
 
   async getProjects(): Promise<Project[]> {
-    const sql = `
-      SELECT p.*, IFNULL(SUM(e.totalCost), 0) as totalEstimatedMaterialCost
-      FROM projects p
-      LEFT JOIN project_estimations e ON p.id = e.projectId
-      GROUP BY p.id ORDER BY p.id DESC
-    `;
-    const rows = await this.coreDb.query<Project>(sql);
-
-    return rows.map((row) => ({
-      ...row,
-      grandTotal:
-        (row.totalServiceCharge || 0) + (row.totalEstimatedMaterialCost || 0),
-    }));
+    const rows = await this.coreDb.query(
+      `${PROJECT_COLUMNS},
+         COALESCE((SELECT SUM(e.total_cost_paise) FROM project_estimations e WHERE e.project_id = p.id), 0) AS estimatedPaise
+       ${PROJECT_FROM} ORDER BY p.id DESC`,
+    );
+    return rows.map((row: any) => {
+      const project = toProject(row);
+      const estimated = Number(row.estimatedPaise);
+      return {
+        ...project,
+        totalEstimatedMaterialCostPaise: estimated,
+        grandTotalPaise: add(project.totalServiceChargePaise, estimated),
+      };
+    });
   }
 
-  async addProject(project: Project): Promise<number> {
-    const id = await this.coreDb.insert(
-      `INSERT INTO projects (name, contractorName, serviceProviderCategory, serviceType, serviceRate, serviceQty, totalServiceCharge) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        project.name,
-        project.contractorName,
-        project.serviceProviderCategory || 'General',
-        project.serviceType,
-        project.serviceRate,
-        project.serviceQty,
-        project.totalServiceCharge,
-      ],
-    );
+  async addProject(project: ProjectInput): Promise<number> {
+    return this.saveProject({ ...project, id: null });
+  }
+
+  async updateProject(project: ProjectInput): Promise<void> {
+    if (!project.id) throw new Error('This project has no ID.');
+    await this.saveProject(project);
+  }
+
+  private async saveProject(input: ProjectInput): Promise<number> {
+    if (!input.name.trim()) throw new Error('Enter a project name.');
+    if (input.serviceRatePaise < 0 || input.serviceRatePaise > MAX_RATE_PAISE) {
+      throw new MoneyError('Service rate is out of range.');
+    }
+    const total = checkedAmount(multiply(input.serviceRatePaise, input.serviceQtyMilli));
+    const id = await this.coreDb.transaction(async (transaction) => {
+      const contractor = await transaction.execute({
+        sql: `SELECT p.display_name AS name FROM contractors c JOIN parties p ON p.id = c.party_id WHERE c.id = ?`,
+        args: [input.contractorId],
+      });
+      if (contractor.rows.length === 0) throw new Error('Choose a valid service provider.');
+      const args = [
+        input.name.trim(), input.contractorId, String(contractor.rows[0]['name']),
+        input.serviceTypeId, input.serviceProviderCategoryId,
+        input.serviceRatePaise, input.serviceQtyMilli, total,
+      ];
+      if (input.id) {
+        const updated = await transaction.execute({
+          sql: `UPDATE projects SET name = ?, contractor_id = ?, contractor_name_snapshot = ?, service_type_id = ?,
+                  service_provider_category_id = ?, service_rate_paise = ?, service_qty_milli = ?,
+                  total_service_charge_paise = ? WHERE id = ?`,
+          args: [...args, input.id],
+        });
+        if (updated.rowsAffected === 0) throw new Error('This project no longer exists.');
+        return input.id;
+      }
+      const inserted = await transaction.execute({
+        sql: `INSERT INTO projects (name, contractor_id, contractor_name_snapshot, service_type_id,
+                service_provider_category_id, service_rate_paise, service_qty_milli, total_service_charge_paise)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args,
+      });
+      return Number(inserted.lastInsertRowid);
+    });
     this.projectsListChanged$.next();
     return id;
   }
 
-  async updateProject(project: Project): Promise<void> {
-    await this.coreDb.run(
-      `UPDATE projects SET name=?, contractorName=?, serviceProviderCategory=?, serviceType=?, serviceRate=?, serviceQty=?, totalServiceCharge=? WHERE id=?`,
-      [
-        project.name,
-        project.contractorName,
-        project.serviceProviderCategory || 'General',
-        project.serviceType,
-        project.serviceRate,
-        project.serviceQty,
-        project.totalServiceCharge,
-        project.id,
-      ],
-    );
-    this.projectsListChanged$.next();
-  }
-
+  /**
+   * One atomic statement: the foreign keys detach purchases, transactions and bills (ON DELETE SET NULL)
+   * and remove the estimations (ON DELETE CASCADE).
+   */
   async deleteProject(id: number): Promise<void> {
-    // Safe cascading deletes
-    await this.coreDb.run(
-      'UPDATE materials SET projectId = NULL WHERE projectId = ?',
-      [id],
-    );
-    await this.coreDb.run(
-      'UPDATE transactions SET projectId = NULL WHERE projectId = ?',
-      [id],
-    );
-    await this.coreDb.run(
-      'UPDATE contractor_bills SET projectId = NULL WHERE projectId = ?',
-      [id],
-    );
-    await this.coreDb.run(
-      'DELETE FROM project_estimations WHERE projectId = ?',
-      [id],
-    );
-    await this.coreDb.run('DELETE FROM projects WHERE id = ?', [id]);
-
+    await this.coreDb.transaction(async (transaction) => {
+      await transaction.execute({ sql: 'DELETE FROM projects WHERE id = ?', args: [id] });
+    });
     this.projectsListChanged$.next();
   }
 
   async getProjectById(id: number): Promise<Project | undefined> {
-    const rows = await this.coreDb.query<Project>(
-      'SELECT * FROM projects WHERE id = ?',
-      [id],
-    );
-    return rows[0];
+    const rows = await this.coreDb.query(`${PROJECT_SQL} WHERE p.id = ?`, [id]);
+    return rows[0] ? toProject(rows[0]) : undefined;
   }
 
   // --- ESTIMATIONS ---
 
-  async getEstimationsForProject(
-    projectId: number,
-  ): Promise<ProjectEstimation[]> {
-    return this.coreDb.query(
-      'SELECT * FROM project_estimations WHERE projectId = ?',
+  async getEstimationsForProject(projectId: number): Promise<ProjectEstimation[]> {
+    const rows = await this.coreDb.query(
+      `SELECT e.id AS id, e.project_id AS projectId, e.material_id AS materialId, c.name AS materialName,
+              e.unit_id AS unitId, u.name AS unit, e.quantity_milli AS quantityMilli,
+              e.unit_price_paise AS unitPricePaise, e.total_cost_paise AS totalCostPaise
+       FROM project_estimations e
+       JOIN material_catalog c ON c.id = e.material_id
+       JOIN units u ON u.id = e.unit_id
+       WHERE e.project_id = ? ORDER BY e.id`,
       [projectId],
     );
+    return rows.map(toEstimation);
   }
 
-  async addEstimation(est: ProjectEstimation): Promise<void> {
+  async addEstimation(est: ProjectEstimationInput): Promise<void> {
+    const total = checkedAmount(multiply(est.unitPricePaise, est.quantityMilli));
     await this.coreDb.run(
-      `INSERT INTO project_estimations (projectId, materialName, qty, unit, unitPrice, totalCost) VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        est.projectId,
-        est.materialName,
-        est.qty,
-        est.unit,
-        est.unitPrice,
-        est.totalCost,
-      ],
+      `INSERT INTO project_estimations (project_id, material_id, unit_id, quantity_milli, unit_price_paise, total_cost_paise)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [est.projectId, est.materialId, est.unitId, est.quantityMilli, est.unitPricePaise, total],
     );
   }
 

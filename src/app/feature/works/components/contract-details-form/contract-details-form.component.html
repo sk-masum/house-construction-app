@@ -20,8 +20,10 @@
     <nz-form-label nzRequired>Service Provider</nz-form-label>
     <nz-form-control>
       <app-select
-        formControlName="contractorName"
+        formControlName="contractorId"
         [options]="contractorOptions"
+        valueKey="id"
+        labelKey="name"
         placeholder="Select service provider"
         class="w-full"
       ></app-select>
@@ -32,8 +34,10 @@
     <nz-form-label nzRequired>Service Provider Category</nz-form-label>
     <nz-form-control>
       <app-select
-        formControlName="serviceProviderCategory"
-        [options]="SERVICE_PROVIDER_CATEGORIES"
+        formControlName="serviceProviderCategoryId"
+        [options]="categoryOptions"
+        valueKey="id"
+        labelKey="name"
         placeholder="Select category"
         class="w-full"
       ></app-select>
@@ -45,8 +49,10 @@
       <nz-form-label nzRequired>Service Type</nz-form-label>
       <nz-form-control>
         <app-select
-          formControlName="serviceType"
-          [options]="SERVICE_TYPES"
+          formControlName="serviceTypeId"
+          [options]="serviceTypeOptions"
+          valueKey="id"
+          labelKey="name"
           class="w-full"
         ></app-select>
       </nz-form-control>
@@ -84,9 +90,13 @@
       Total Service Charge
     </p>
     <p class="text-lg font-bold text-emerald-400 m-0">
-      ₹{{ projectForm.get("totalServiceCharge")?.value | number: "1.0-0" }}
+      ₹{{ totalPreviewPaise | paise: "1.0-0" }}
     </p>
   </div>
+
+  @if (errorMessage) {
+    <p class="text-red-500 text-xs mb-3">{{ errorMessage }}</p>
+  }
 
   <button
     type="submit"

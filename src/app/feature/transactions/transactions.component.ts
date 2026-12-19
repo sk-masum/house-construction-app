@@ -5,11 +5,10 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ProjectService } from '../../core/services/project.service';
 import { DirectoryService } from '../../core/services/directory.service';
-import { RetailerService } from '../../core/services/retailer.service';
-import { ServiceProviderService } from '../../core/services/service-provider.service';
 import {
   Transaction,
   TransactionFilters,
+  TransactionInput,
   TransactionService,
 } from '../../core/services/transaction.service';
 import {
@@ -23,6 +22,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { TransactionCardComponent } from './components/transaction-card/transaction-card.component';
 import { TransactionFormComponent } from './components/transaction-form/transaction-form.component';
 import { ReceiverOption, ReceiverSummary } from './models/transaction.model';
+import { add, amountToPaise, paiseToRupees } from '../../core/money';
 
 @Component({
   selector: 'app-transactions',
@@ -48,13 +48,18 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     { label: 'By Receiver', value: 'receiver' },
   ];
 
-  directoryReceivers: ReceiverOption[] = [];
+  receiverOptions: ReceiverOption[] = [];
+  providerOptions: ReceiverOption[] = [];
+  private loadedReceivers: ReceiverOption[] = [];
+  private loadedProviders: ReceiverOption[] = [];
+  private editedTransaction?: Transaction;
   currentSqlFilters: TransactionFilters = {};
   isLoading = false;
 
   // Form & View States
   isDrawerVisible = false;
   transactionForm!: FormGroup;
+  formError = '';
   activeView: 'date' | 'receiver' = 'date';
   sortOrder: 'desc' | 'asc' = 'desc';
 
@@ -68,6 +73,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   // Drill-Down States
   isDetailVisible = false;
   detailTitle = '';
+  detailPartyId: number | null = null;
   detailItems: Transaction[] = [];
 
   constructor(
@@ -76,33 +82,16 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     private transactionService: TransactionService,
     private directoryService: DirectoryService,
     private cdr: ChangeDetectorRef,
-    private retailerService: RetailerService,
-    private serviceProviderService: ServiceProviderService,
   ) {}
 
   ngOnInit(): void {
     this.initForm();
-    void this.loadReceiverOptions();
+    void this.loadPartyOptions();
     this.directorySub = this.directoryService.entriesChanged$.subscribe(
-      async ({ previousName, name }) => {
-        if (previousName && name) {
-          if (this.transactionForm.get('receiver')?.value === previousName) {
-            this.transactionForm.patchValue(
-              { receiver: name },
-              { emitEvent: false },
-            );
-          }
-          if (this.transactionForm.get('provider')?.value === previousName) {
-            this.transactionForm.patchValue(
-              { provider: name },
-              { emitEvent: false },
-            );
-          }
-          if (this.detailTitle === previousName) this.detailTitle = name;
-          await this.loadTransactions();
-          if (this.isDetailVisible) await this.updateDetailView();
-        }
-        await this.loadReceiverOptions();
+      async () => {
+        await this.loadTransactions();
+        if (this.isDetailVisible) await this.updateDetailView();
+        await this.loadPartyOptions();
       },
     );
     this.projectSub = this.projectService.activeProjectId$.subscribe(
@@ -112,31 +101,51 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     );
   }
 
-  private async loadReceiverOptions() {
+  private async loadPartyOptions() {
     try {
-      const [retailers, contractors] = await Promise.all([
-        this.retailerService.getEntries(),
-        this.serviceProviderService.getEntries(),
+      const [receivers, providers] = await Promise.all([
+        this.transactionService.getReceiverOptions(),
+        this.transactionService.getProviderOptions(),
       ]);
-      this.directoryReceivers = [
-        ...retailers.map(
-          (retailer): ReceiverOption => ({
-            name: retailer.name,
-            group: 'Retailers',
-          }),
-        ),
-        ...contractors.map(
-          (contractor): ReceiverOption => ({
-            name: contractor.name,
-            group: 'Contractors',
-          }),
-        ),
-      ];
+      this.loadedReceivers = receivers;
+      this.loadedProviders = providers;
+      this.withCurrentParties(this.editedTransaction);
       this.cdr.markForCheck();
     } catch (error) {
-      console.error('Failed to load payment receivers', error);
+      console.error('Failed to load payment parties', error);
       alert('Failed to load payment receivers. Please reopen Ledger to retry.');
     }
+  }
+
+  /** Options for the open form, plus the edited transaction's parties when they are not listed. */
+  private withCurrentParties(transaction?: Transaction): void {
+    this.receiverOptions = this.loadedReceivers;
+    this.providerOptions = this.loadedProviders;
+    if (!transaction) return;
+    if (!this.receiverOptions.some((o) => o.partyId === transaction.receiverPartyId)) {
+      this.receiverOptions = [
+        ...this.receiverOptions,
+        {
+          partyId: transaction.receiverPartyId,
+          name: transaction.receiverName,
+          group: 'Previous Receivers',
+        },
+      ];
+    }
+    if (!this.providerOptions.some((o) => o.partyId === transaction.providerPartyId)) {
+      this.providerOptions = [
+        ...this.providerOptions,
+        {
+          partyId: transaction.providerPartyId,
+          name: transaction.providerName,
+          group: 'Providers',
+        },
+      ];
+    }
+  }
+
+  async onProviderCreated(): Promise<void> {
+    await this.loadPartyOptions();
   }
 
   initForm(): void {
@@ -144,8 +153,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       id: [null],
       amount: [null, [Validators.required, Validators.min(1)]],
       dateTime: [new Date(), [Validators.required]],
-      provider: [null, [Validators.required]],
-      receiver: [null, [Validators.required]],
+      providerPartyId: [null, [Validators.required]],
+      receiverPartyId: [null, [Validators.required]],
     });
   }
 
@@ -178,19 +187,20 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private buildReceiverSummaries(
     transactions: Transaction[],
   ): ReceiverSummary[] {
-    const groups = new Map<string, ReceiverSummary>();
+    const groups = new Map<number, ReceiverSummary>();
     for (const transaction of transactions) {
-      const group = groups.get(transaction.receiver) ?? {
-        name: transaction.receiver,
+      const group = groups.get(transaction.receiverPartyId) ?? {
+        partyId: transaction.receiverPartyId,
+        name: transaction.receiverName,
         count: 0,
-        totalAmount: 0,
+        totalAmountPaise: 0,
       };
       group.count += 1;
-      group.totalAmount += transaction.amount || 0;
-      groups.set(transaction.receiver, group);
+      group.totalAmountPaise = add(group.totalAmountPaise, transaction.amountPaise);
+      groups.set(transaction.receiverPartyId, group);
     }
     return Array.from(groups.values()).sort(
-      (a, b) => b.totalAmount - a.totalAmount,
+      (a, b) => b.totalAmountPaise - a.totalAmountPaise,
     );
   }
 
@@ -204,13 +214,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         dateMap.set(dateKey, {
           dateKey,
           displayDate: item.dateTime,
-          totalAmount: 0,
+          totalAmountPaise: 0,
           count: 0,
           items: [],
         });
       }
       const dGroup = dateMap.get(dateKey);
-      dGroup.totalAmount += item.amount;
+      dGroup.totalAmountPaise = add(dGroup.totalAmountPaise, item.amountPaise);
       dGroup.count++;
       dGroup.items.push(item);
     }
@@ -227,18 +237,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.setView(value as 'date' | 'receiver');
   }
 
-  async openDetail(title: string, type: string) {
+  async openDetail(partyId: number, title: string) {
     this.detailTitle = title;
+    this.detailPartyId = partyId;
     this.isDetailVisible = true;
     this.detailItems = []; // Clear for instant UI feedback
     this.cdr.detectChanges();
 
-    const drillDownFilters = { ...this.currentSqlFilters };
-    if (type === 'receiver') drillDownFilters.receivers = [title];
-
-    this.detailItems =
-      await this.transactionService.getFilteredTransactions(drillDownFilters);
-    this.cdr.detectChanges();
+    await this.updateDetailView();
   }
 
   closeDetail() {
@@ -246,20 +252,31 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   private async updateDetailView() {
-    const drillDownFilters = { ...this.currentSqlFilters };
-    if (this.activeView === 'receiver') {
-      drillDownFilters.receivers = [this.detailTitle];
-    }
-    this.detailItems =
-      await this.transactionService.getFilteredTransactions(drillDownFilters);
+    if (this.detailPartyId === null) return;
+    const partyId = this.detailPartyId;
+    const name = this.receiverGroups.find((g) => g.partyId === partyId)?.name;
+    if (name) this.detailTitle = name;
+    this.detailItems = await this.transactionService.getFilteredTransactions({
+      ...this.currentSqlFilters,
+      receiverPartyIds: [partyId],
+    });
     this.cdr.detectChanges();
   }
 
   // --- CRUD Methods ---
   openDrawer(transaction?: Transaction): void {
-    void this.loadReceiverOptions();
+    this.formError = '';
+    this.editedTransaction = transaction;
+    this.withCurrentParties(transaction);
+    void this.loadPartyOptions();
     if (transaction) {
-      this.transactionForm.patchValue(transaction);
+      this.transactionForm.patchValue({
+        id: transaction.id,
+        amount: paiseToRupees(transaction.amountPaise),
+        dateTime: transaction.dateTime,
+        providerPartyId: transaction.providerPartyId,
+        receiverPartyId: transaction.receiverPartyId,
+      });
     } else {
       this.transactionForm.reset({ dateTime: new Date() });
     }
@@ -271,31 +288,33 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   async submitForm() {
-    if (this.transactionForm.valid) {
-      const formValue = this.transactionForm.getRawValue();
+    if (!this.transactionForm.valid) return;
+    const formValue = this.transactionForm.getRawValue();
 
-      // 1. BULLETPROOF OBJECT CREATION
-      const transactionToSave = {
-        ...formValue,
+    try {
+      const transactionToSave: TransactionInput = {
+        id: formValue.id,
+        amountPaise: amountToPaise(formValue.amount),
+        dateTime: new Date(formValue.dateTime),
+        providerPartyId: formValue.providerPartyId,
+        receiverPartyId: formValue.receiverPartyId,
         projectId: this.projectService.activeProjectId$.value,
       };
 
-      // 2. Format Date
-      if (!(transactionToSave.dateTime instanceof Date)) {
-        transactionToSave.dateTime = new Date(transactionToSave.dateTime);
-      }
-
-      // Save through the Turso-backed transaction service.
       if (transactionToSave.id) {
         await this.transactionService.updateTransaction(transactionToSave);
       } else {
-        delete transactionToSave.id;
         await this.transactionService.addTransaction(transactionToSave);
       }
-
-      this.closeDrawer();
-      await this.loadTransactions();
+    } catch (error) {
+      this.formError = error instanceof Error ? error.message : 'Could not save the transaction.';
+      this.cdr.markForCheck();
+      return;
     }
+
+    this.closeDrawer();
+    await this.loadTransactions();
+    await this.loadPartyOptions();
   }
 
   async deleteTransaction(id: number) {

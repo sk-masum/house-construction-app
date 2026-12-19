@@ -30,7 +30,7 @@
     @if (activeView === "material") {
       <app-material-view
         [materialGroups]="materialGroups"
-        (openDetailEvent)="openDetail($event.name, $event.type)"
+        (openDetailEvent)="openDetail($event)"
       ></app-material-view>
     }
 
@@ -38,7 +38,7 @@
     @if (activeView === "retailer") {
       <app-retailer-view
         [retailerGroups]="retailerGroups"
-        (openDetailEvent)="openDetail($event.name, $event.type)"
+        (openDetailEvent)="openDetail($event)"
       ></app-retailer-view>
     }
   }
@@ -56,6 +56,7 @@
           @if (activeView === "retailer" || activeView === "material") {
             <app-retailer-details
               [retailerName]="detailTitle"
+              [retailerId]="activeView === 'retailer' ? detailId : null"
               [retailerDetailGroups]="retailerDetailGroups"
               (openDrawerEvent)="openDrawer($event)"
               (deleteMaterialEvent)="deleteMaterial($event)"
@@ -86,9 +87,9 @@
       <ng-container *nzDrawerContent>
         <app-material-form
           [materialForm]="materialForm"
-          [dynamicMaterialOptions]="dynamicMaterialOptions"
-          [dynamicPriceDefaults]="dynamicPriceDefaults"
+          [materialOptions]="materialOptions"
           [retailerOptions]="retailerOptions"
+          [submitError]="formError"
           (submitFormEvent)="submitForm()"
         ></app-material-form>
       </ng-container>

@@ -15,26 +15,26 @@
         Total Materials Purchased
       </p>
       <p class="text-lg font-semibold text-blue-400 m-0">
-        ₹{{ totalMaterialCost | number: "1.0-0" }}
+        ₹{{ totalMaterialCostPaise | paise: "1.0-0" }}
       </p>
-      @if (activeProject && totalEstimatedMaterialCost > 0) {
+      @if (activeProject && totalEstimatedMaterialCostPaise > 0) {
         <p
           class="text-[9px] mt-1 m-0 font-medium"
           [ngClass]="
-            totalMaterialCost > totalEstimatedMaterialCost
+            totalMaterialCostPaise > totalEstimatedMaterialCostPaise
               ? 'text-red-400'
               : 'text-emerald-400'
           "
         >
-          @if (totalMaterialCost > totalEstimatedMaterialCost) {
+          @if (totalMaterialCostPaise > totalEstimatedMaterialCostPaise) {
             <span nz-icon nzType="arrow-up" class="text-[8px] mr-1"></span>
             Exceeded by ₹{{
-              totalMaterialCost - totalEstimatedMaterialCost | number: "1.0-0"
+              exceededByPaise | paise: "1.0-0"
             }}
           } @else {
             <span nz-icon nzType="arrow-down" class="text-[8px] mr-1"></span>
             Remaining: ₹{{
-              totalEstimatedMaterialCost - totalMaterialCost | number: "1.0-0"
+              remainingPaise | paise: "1.0-0"
             }}
           }
         </p>
@@ -47,7 +47,7 @@
         Total Labor Paid
       </p>
       <p class="text-lg font-semibold text-blue-400 m-0">
-        ₹{{ contractorPaid | number: "1.0-0" }}
+        ₹{{ contractorPaidPaise | paise: "1.0-0" }}
       </p>
       <p class="text-[9px] text-neutral-500 m-0 mt-1">Paid to contractors</p>
     </div>
@@ -61,7 +61,7 @@
           Total Amount Spent
         </p>
         <p class="text-2xl font-bold text-blue-400 m-0">
-          ₹{{ totalTransactions | number: "1.0-0" }}
+          ₹{{ totalTransactionsPaise | paise: "1.0-0" }}
         </p>
       </div>
     </div>

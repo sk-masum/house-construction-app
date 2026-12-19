@@ -1,0 +1,110 @@
+[
+  {
+    "type": "table",
+    "name": "app_migrations",
+    "tbl_name": "app_migrations",
+    "sql": "CREATE TABLE app_migrations (name TEXT PRIMARY KEY)"
+  },
+  {
+    "type": "table",
+    "name": "builders",
+    "tbl_name": "builders",
+    "sql": "CREATE TABLE builders (\n        name TEXT PRIMARY KEY,\n        deliveryCharge REAL NOT NULL DEFAULT 0 CHECK(deliveryCharge >= 0)\n      )"
+  },
+  {
+    "type": "table",
+    "name": "contractor_bills",
+    "tbl_name": "contractor_bills",
+    "sql": "CREATE TABLE contractor_bills (\n        id INTEGER PRIMARY KEY AUTOINCREMENT, contractorName TEXT, projectDesc TEXT, qty REAL, rate REAL, totalAmount REAL, billDate TEXT, projectId INTEGER DEFAULT NULL\n      )"
+  },
+  {
+    "type": "table",
+    "name": "contractor_ids",
+    "tbl_name": "contractor_ids",
+    "sql": "CREATE TABLE contractor_ids (\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        contractorName TEXT NOT NULL UNIQUE\n      )"
+  },
+  {
+    "type": "table",
+    "name": "contractors",
+    "tbl_name": "contractors",
+    "sql": "CREATE TABLE contractors (\n        name TEXT PRIMARY KEY,\n        sqftRate REAL NOT NULL DEFAULT 0 CHECK(sqftRate >= 0)\n      , category TEXT NOT NULL DEFAULT 'General', phone TEXT)"
+  },
+  {
+    "type": "table",
+    "name": "material_defaults",
+    "tbl_name": "material_defaults",
+    "sql": "CREATE TABLE material_defaults (name TEXT PRIMARY KEY, price REAL)"
+  },
+  {
+    "type": "table",
+    "name": "materials",
+    "tbl_name": "materials",
+    "sql": "CREATE TABLE materials (\n        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, qty REAL, unitPrice REAL, totalPrice REAL,\n        deliveryDate TEXT, retailerName TEXT, deliveryCharge REAL DEFAULT 0, projectId INTEGER DEFAULT NULL\n      )"
+  },
+  {
+    "type": "table",
+    "name": "project_estimations",
+    "tbl_name": "project_estimations",
+    "sql": "CREATE TABLE project_estimations (\n        id INTEGER PRIMARY KEY AUTOINCREMENT, projectId INTEGER, materialName TEXT, qty REAL, unit TEXT, unitPrice REAL DEFAULT 0, totalCost REAL DEFAULT 0,\n        FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE\n      )"
+  },
+  {
+    "type": "table",
+    "name": "projects",
+    "tbl_name": "projects",
+    "sql": "CREATE TABLE projects (\n        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, contractorName TEXT, serviceType TEXT, serviceRate REAL, serviceQty REAL, totalServiceCharge REAL\n      , serviceProviderCategory TEXT DEFAULT 'General')"
+  },
+  {
+    "type": "table",
+    "name": "retailer_ids",
+    "tbl_name": "retailer_ids",
+    "sql": "CREATE TABLE retailer_ids (\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        retailerName TEXT NOT NULL UNIQUE\n      )"
+  },
+  {
+    "type": "table",
+    "name": "retailers",
+    "tbl_name": "retailers",
+    "sql": "CREATE TABLE \"retailers\" (\n        name TEXT PRIMARY KEY,\n        deliveryCharge REAL NOT NULL DEFAULT 0 CHECK(deliveryCharge >= 0)\n      , phone TEXT, category TEXT NOT NULL DEFAULT 'General')"
+  },
+  {
+    "type": "table",
+    "name": "transactions",
+    "tbl_name": "transactions",
+    "sql": "CREATE TABLE transactions (\n        id INTEGER PRIMARY KEY AUTOINCREMENT, amount REAL, dateTime TEXT, provider TEXT, receiver TEXT, projectId INTEGER DEFAULT NULL\n      )"
+  },
+  {
+    "type": "trigger",
+    "name": "contractor_ids_delete",
+    "tbl_name": "contractors",
+    "sql": "CREATE TRIGGER contractor_ids_delete AFTER DELETE ON contractors\n      BEGIN\n        DELETE FROM contractor_ids WHERE contractorName = OLD.name;\n      END"
+  },
+  {
+    "type": "trigger",
+    "name": "contractor_ids_insert",
+    "tbl_name": "contractors",
+    "sql": "CREATE TRIGGER contractor_ids_insert AFTER INSERT ON contractors\n      BEGIN\n        INSERT INTO contractor_ids (contractorName) VALUES (NEW.name);\n      END"
+  },
+  {
+    "type": "trigger",
+    "name": "contractor_ids_rename",
+    "tbl_name": "contractors",
+    "sql": "CREATE TRIGGER contractor_ids_rename AFTER UPDATE OF name ON contractors\n      WHEN OLD.name <> NEW.name\n      BEGIN\n        UPDATE contractor_ids SET contractorName = NEW.name WHERE contractorName = OLD.name;\n      END"
+  },
+  {
+    "type": "trigger",
+    "name": "retailer_ids_delete",
+    "tbl_name": "retailers",
+    "sql": "CREATE TRIGGER retailer_ids_delete AFTER DELETE ON retailers\n      BEGIN\n        DELETE FROM retailer_ids WHERE retailerName = OLD.name;\n      END"
+  },
+  {
+    "type": "trigger",
+    "name": "retailer_ids_insert",
+    "tbl_name": "retailers",
+    "sql": "CREATE TRIGGER retailer_ids_insert AFTER INSERT ON retailers\n      BEGIN\n        INSERT INTO retailer_ids (retailerName) VALUES (NEW.name);\n      END"
+  },
+  {
+    "type": "trigger",
+    "name": "retailer_ids_rename",
+    "tbl_name": "retailers",
+    "sql": "CREATE TRIGGER retailer_ids_rename AFTER UPDATE OF name ON retailers\n      WHEN OLD.name <> NEW.name\n      BEGIN\n        UPDATE retailer_ids SET retailerName = NEW.name WHERE retailerName = OLD.name;\n      END"
+  }
+]

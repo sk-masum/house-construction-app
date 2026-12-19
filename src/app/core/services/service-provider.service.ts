@@ -4,50 +4,45 @@ import {
   categorizePayments,
   DirectoryDefinition,
   DirectoryEntry,
+  DirectoryInput,
   DirectoryOperations,
   DirectoryPayment,
   DirectoryService,
   paymentTotal,
 } from './directory.service';
+import { milliToQuantity, subtract, sum } from '../money';
 
 export interface ProviderProject {
   id: number;
   name: string;
   serviceType: string;
-  serviceRate: number;
+  serviceRatePaise: number;
   serviceQty: number;
-  totalServiceCharge: number | null;
+  totalServiceChargePaise: number;
 }
 
 export interface ProviderBill {
   id: number;
-  projectDesc: string | null;
-  totalAmount: number | null;
-  billDate: string | null;
+  description: string | null;
+  amountPaise: number;
+  billDate: string;
 }
 
 export interface ProviderHistory {
   projects: ProviderProject[];
   payments: DirectoryPayment[];
   bills: ProviderBill[];
-  sharedRetailerName: boolean;
-  projectCharges: number;
-  linkedPayments: number;
-  unassignedPayments: number;
-  balance: number;
+  projectChargesPaise: number;
+  linkedPaymentsPaise: number;
+  unassignedPaymentsPaise: number;
+  balancePaise: number;
 }
 
 const PROVIDER_DIRECTORY: DirectoryDefinition = {
   kind: 'contractors',
-  rateColumn: 'sqftRate',
-  idsTable: 'contractor_ids',
-  idNameColumn: 'contractorName',
+  rateColumn: 'default_rate_paise',
+  categoryTable: 'service_provider_categories',
   label: 'service provider',
-  references: [
-    { table: 'projects', column: 'contractorName' },
-    { table: 'contractor_bills', column: 'contractorName' },
-  ],
-  otherNames: `SELECT name FROM retailers UNION SELECT retailerName AS name FROM materials`,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -65,51 +60,58 @@ export class ServiceProviderService implements DirectoryOperations {
     return this.directory.getEntry(PROVIDER_DIRECTORY, id);
   }
 
-  saveEntry(entry: DirectoryEntry, previousName: string | null = null): Promise<DirectoryEntry> {
-    return this.directory.saveEntry(PROVIDER_DIRECTORY, entry, previousName);
+  saveEntry(entry: DirectoryInput): Promise<DirectoryEntry> {
+    return this.directory.saveEntry(PROVIDER_DIRECTORY, entry);
   }
 
-  deleteEntry(name: string): Promise<void> {
-    return this.directory.deleteEntry(PROVIDER_DIRECTORY, name);
+  deleteEntry(id: number): Promise<void> {
+    return this.directory.deleteEntry(PROVIDER_DIRECTORY, id);
   }
 
-  async getProviderHistory(name: string): Promise<ProviderHistory> {
-    const [projects, payments, bills, sharedNames] = await Promise.all([
-      this.coreDb.query<ProviderProject>(
-        `SELECT id, name, serviceType, serviceRate, serviceQty, totalServiceCharge
-         FROM projects WHERE TRIM(contractorName) = ? ORDER BY id DESC`,
-        [name],
+  async getProviderHistory(provider: DirectoryEntry): Promise<ProviderHistory> {
+    const [projectRows, payments, billRows] = await Promise.all([
+      this.coreDb.query(
+        `SELECT p.id AS id, p.name AS name, st.name AS serviceType, p.service_rate_paise AS serviceRatePaise,
+                p.service_qty_milli AS serviceQtyMilli, p.total_service_charge_paise AS totalServiceChargePaise
+         FROM projects p JOIN service_types st ON st.id = p.service_type_id
+         WHERE p.contractor_id = ? ORDER BY p.id DESC`,
+        [provider.id],
       ),
-      this.directory.getNameMatchedPayments(name),
-      this.coreDb.query<ProviderBill>(
-        `SELECT id, projectDesc, totalAmount, billDate FROM contractor_bills
-         WHERE TRIM(contractorName) = ? ORDER BY billDate DESC, id DESC`,
-        [name],
-      ),
-      this.coreDb.query<{ name: string }>(
-        `SELECT name FROM retailers WHERE TRIM(name) = ?
-         UNION SELECT retailerName AS name FROM materials WHERE TRIM(retailerName) = ?
-         LIMIT 1`,
-        [name, name],
+      this.directory.getPartyPayments(provider.partyId),
+      this.coreDb.query(
+        `SELECT id, description, amount_paise AS amountPaise, bill_date AS billDate
+         FROM contractor_bills WHERE contractor_id = ? ORDER BY bill_date DESC, id DESC`,
+        [provider.id],
       ),
     ]);
 
+    const projects: ProviderProject[] = projectRows.map((row: any) => ({
+      id: Number(row.id),
+      name: String(row.name),
+      serviceType: String(row.serviceType),
+      serviceRatePaise: Number(row.serviceRatePaise),
+      serviceQty: milliToQuantity(Number(row.serviceQtyMilli)),
+      totalServiceChargePaise: Number(row.totalServiceChargePaise),
+    }));
+    const bills: ProviderBill[] = billRows.map((row: any) => ({
+      id: Number(row.id),
+      description: row.description === null ? null : String(row.description),
+      amountPaise: Number(row.amountPaise),
+      billDate: String(row.billDate),
+    }));
+
     const projectIds = new Set(projects.map((project) => project.id));
     const categorizedPayments = categorizePayments(payments, projectIds);
-    const projectCharges = projects.reduce(
-      (total, project) => total + (project.totalServiceCharge ?? 0), 0,
-    );
-    const linkedPayments = paymentTotal(categorizedPayments, 'linked');
-    const unassignedPayments = paymentTotal(categorizedPayments, 'unassigned');
+    const projectChargesPaise = sum(projects, (project) => project.totalServiceChargePaise);
+    const linkedPaymentsPaise = paymentTotal(categorizedPayments, 'linked');
     return {
       projects,
       payments: categorizedPayments,
       bills,
-      sharedRetailerName: sharedNames.length > 0,
-      projectCharges,
-      linkedPayments,
-      unassignedPayments,
-      balance: projectCharges - linkedPayments,
+      projectChargesPaise,
+      linkedPaymentsPaise,
+      unassignedPaymentsPaise: paymentTotal(categorizedPayments, 'unassigned'),
+      balancePaise: subtract(projectChargesPaise, linkedPaymentsPaise),
     };
   }
 }

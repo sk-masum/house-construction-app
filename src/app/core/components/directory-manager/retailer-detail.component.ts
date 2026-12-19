@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -12,6 +12,7 @@ import {
 import {
   DirectoryEntry,
 } from '../../services/directory.service';
+import { PaisePipe } from '../../../shared/pipes/paise.pipe';
 import { RetailerHistory, RetailerService } from '../../services/retailer.service';
 import {
   TabConfig,
@@ -21,7 +22,7 @@ import {
 @Component({
   selector: 'app-directory-retailer-detail',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, TabSwitcherComponent],
+  imports: [DatePipe, PaisePipe, TabSwitcherComponent],
   templateUrl: './retailer-detail.component.html',
 })
 export class RetailerDetailComponent implements OnChanges, OnDestroy {
@@ -51,7 +52,7 @@ export class RetailerDetailComponent implements OnChanges, OnDestroy {
     this.isLoading = true;
     try {
       const history = await this.retailerService.getRetailerHistory(
-        this.retailer.name,
+        this.retailer,
       );
       if (request === this.request) {
         this.history = history;

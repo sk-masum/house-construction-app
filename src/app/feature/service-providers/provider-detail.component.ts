@@ -1,15 +1,16 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DirectoryEntry } from '../../core/services/directory.service';
 import { ProviderHistory, ServiceProviderService } from '../../core/services/service-provider.service';
+import { PaisePipe } from '../../shared/pipes/paise.pipe';
 import { TabConfig, TabSwitcherComponent } from '../../shared/components/tab-switcher.component';
 
 @Component({
   selector: 'app-provider-detail',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, RouterLink, TabSwitcherComponent],
+  imports: [DatePipe, PaisePipe, RouterLink, TabSwitcherComponent],
   templateUrl: './provider-detail.component.html',
 })
 export class ProviderDetailComponent implements OnDestroy {
@@ -51,7 +52,7 @@ export class ProviderDetailComponent implements OnDestroy {
       }
       this.provider = provider;
       this.cdr.markForCheck();
-      const history = await this.providerService.getProviderHistory(provider.name);
+      const history = await this.providerService.getProviderHistory(provider);
       if (request === this.request) {
         this.history = history;
         this.historyTabs = [

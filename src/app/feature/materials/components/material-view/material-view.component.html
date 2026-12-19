@@ -4,9 +4,9 @@
       <p>No materials found.</p>
     </div>
   }
-  @for (group of materialGroups; track group.name) {
+  @for (group of materialGroups; track group.materialId) {
     <div
-      (click)="openDetail(group.name, 'material')"
+      (click)="openDetail(group)"
       class="surface-card surface-card-interactive p-4 rounded-xl flex flex-col justify-between active:scale-95 transition-transform cursor-pointer"
     >
       <div class="mb-3">
@@ -20,7 +20,7 @@
           Total Spent
         </p>
         <p class="text-lg font-semibold text-white m-0">
-          ₹{{ group.totalPrice | number: "1.0-0" }}
+          ₹{{ group.totalPricePaise | paise: "1.0-0" }}
         </p>
       </div>
     </div>

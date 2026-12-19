@@ -1,3 +1,4 @@
+@if (retailerId !== null) {
 <div
   class="flex justify-between items-center mb-4 bg-neutral-800 p-4 rounded-xl border border-neutral-700"
 >
@@ -8,14 +9,15 @@
     <h3 class="text-white font-bold m-0 text-sm">Account Statement</h3>
   </div>
   <button
-    (click)="shareRetailerLedger(retailerName)"
+    (click)="shareRetailerLedger(retailerId)"
     class="theme-action-button border-none shadow-md flex items-center gap-2"
   >
     <span nz-icon nzType="share-alt"></span> Share Hisab
   </button>
 </div>
+}
 <!-- NEW: Grouped Log View for Retailers -->
-@for (group of retailerDetailGroups; track group.materialName) {
+@for (group of retailerDetailGroups; track group.key) {
   <div class="mb-4">
     <!-- Category Header -->
     <div
@@ -32,7 +34,7 @@
         <p class="m-0">
           Cost:
           <span class="text-white font-semibold text-sm"
-            >₹{{ group.totalPrice | number: "1.0-0" }}</span
+            >₹{{ group.totalPricePaise | paise: "1.0-0" }}</span
           >
         </p>
       </div>
@@ -55,7 +57,7 @@
           <div class="text-right">
             <!-- E.g., ₹ 4,500 -->
             <p class="text-emerald-400 font-semibold m-0 text-sm">
-              ₹{{ item.totalPrice | number: "1.0-0" }}
+              ₹{{ item.totalPricePaise | paise: "1.0-0" }}
             </p>
           </div>
 

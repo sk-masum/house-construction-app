@@ -4,45 +4,41 @@ import {
   categorizePayments,
   DirectoryDefinition,
   DirectoryEntry,
+  DirectoryInput,
   DirectoryOperations,
   DirectoryPayment,
   DirectoryService,
   paymentTotal,
 } from './directory.service';
+import { milliToQuantity, subtract, sum } from '../money';
 
 export interface RetailerPurchase {
   id: number;
-  name: string;
+  materialId: number;
+  materialName: string;
   qty: number;
-  unitPrice: number;
-  totalPrice: number | null;
-  deliveryDate: string | null;
+  unitPricePaise: number;
+  totalPricePaise: number;
+  deliveryDate: string;
   projectId: number | null;
-  linkedProjectId: number | null;
   projectName: string | null;
 }
 
 export interface RetailerHistory {
   purchases: RetailerPurchase[];
   payments: DirectoryPayment[];
-  sharedProviderName: boolean;
-  projectPurchases: number;
-  unassignedPurchases: number;
-  linkedPayments: number;
-  unassignedPayments: number;
-  balance: number;
+  projectPurchasesPaise: number;
+  unassignedPurchasesPaise: number;
+  linkedPaymentsPaise: number;
+  unassignedPaymentsPaise: number;
+  balancePaise: number;
 }
 
 const RETAILER_DIRECTORY: DirectoryDefinition = {
   kind: 'retailers',
-  rateColumn: 'deliveryCharge',
-  idsTable: 'retailer_ids',
-  idNameColumn: 'retailerName',
+  rateColumn: 'default_delivery_paise',
+  categoryTable: 'retailer_categories',
   label: 'retailer',
-  references: [{ table: 'materials', column: 'retailerName' }],
-  otherNames: `SELECT name FROM contractors
-    UNION SELECT contractorName AS name FROM projects
-    UNION SELECT contractorName AS name FROM contractor_bills`,
 };
 
 @Injectable({ providedIn: 'root' })
@@ -60,55 +56,57 @@ export class RetailerService implements DirectoryOperations {
     return this.directory.getEntry(RETAILER_DIRECTORY, id);
   }
 
-  saveEntry(entry: DirectoryEntry, previousName: string | null = null): Promise<DirectoryEntry> {
-    return this.directory.saveEntry(RETAILER_DIRECTORY, entry, previousName);
+  saveEntry(entry: DirectoryInput): Promise<DirectoryEntry> {
+    return this.directory.saveEntry(RETAILER_DIRECTORY, entry);
   }
 
-  deleteEntry(name: string): Promise<void> {
-    return this.directory.deleteEntry(RETAILER_DIRECTORY, name);
+  deleteEntry(id: number): Promise<void> {
+    return this.directory.deleteEntry(RETAILER_DIRECTORY, id);
   }
 
-  async getRetailerHistory(name: string): Promise<RetailerHistory> {
-    const [purchases, payments, sharedNames] = await Promise.all([
-      this.coreDb.query<RetailerPurchase>(
-        `SELECT m.id, m.name, m.qty, m.unitPrice, m.totalPrice, m.deliveryDate,
-                m.projectId, p.id AS linkedProjectId, p.name AS projectName
-         FROM materials m LEFT JOIN projects p ON p.id = m.projectId
-         WHERE TRIM(m.retailerName) = ? ORDER BY m.deliveryDate DESC, m.id DESC`,
-        [name],
+  async getRetailerHistory(retailer: DirectoryEntry): Promise<RetailerHistory> {
+    const [purchaseRows, payments] = await Promise.all([
+      this.coreDb.query(
+        `SELECT m.id AS id, m.material_id AS materialId, c.name AS materialName, m.quantity_milli AS quantityMilli,
+                m.unit_price_paise AS unitPricePaise, m.total_price_paise AS totalPricePaise,
+                m.delivery_date AS deliveryDate, m.project_id AS projectId, p.name AS projectName
+         FROM material_purchases m
+         JOIN material_catalog c ON c.id = m.material_id
+         LEFT JOIN projects p ON p.id = m.project_id
+         WHERE m.retailer_id = ?
+         ORDER BY m.delivery_date DESC, m.id DESC`,
+        [retailer.id],
       ),
-      this.directory.getNameMatchedPayments(name),
-      this.coreDb.query<{ name: string }>(
-        `SELECT name FROM contractors WHERE TRIM(name) = ?
-         UNION SELECT contractorName AS name FROM projects WHERE TRIM(contractorName) = ?
-         UNION SELECT contractorName AS name FROM contractor_bills WHERE TRIM(contractorName) = ?
-         LIMIT 1`,
-        [name, name, name],
-      ),
+      this.directory.getPartyPayments(retailer.partyId),
     ]);
 
+    const purchases: RetailerPurchase[] = purchaseRows.map((row: any) => ({
+      id: Number(row.id),
+      materialId: Number(row.materialId),
+      materialName: String(row.materialName),
+      qty: milliToQuantity(Number(row.quantityMilli)),
+      unitPricePaise: Number(row.unitPricePaise),
+      totalPricePaise: Number(row.totalPricePaise),
+      deliveryDate: String(row.deliveryDate),
+      projectId: row.projectId === null ? null : Number(row.projectId),
+      projectName: row.projectName === null ? null : String(row.projectName),
+    }));
+
     const projectIds = new Set(
-      purchases.flatMap((purchase) =>
-        purchase.linkedProjectId === null ? [] : [purchase.linkedProjectId],
-      ),
+      purchases.flatMap((purchase) => (purchase.projectId === null ? [] : [purchase.projectId])),
     );
     const categorizedPayments = categorizePayments(payments, projectIds);
-    const projectPurchases = purchases.reduce(
-      (total, purchase) => total + (purchase.linkedProjectId !== null ? purchase.totalPrice ?? 0 : 0), 0,
-    );
-    const unassignedPurchases = purchases.reduce(
-      (total, purchase) => total + (purchase.projectId === null ? purchase.totalPrice ?? 0 : 0), 0,
-    );
-    const linkedPayments = paymentTotal(categorizedPayments, 'linked');
+    const projectPurchasesPaise = sum(purchases.filter((p) => p.projectId !== null), (p) => p.totalPricePaise);
+    const unassignedPurchasesPaise = sum(purchases.filter((p) => p.projectId === null), (p) => p.totalPricePaise);
+    const linkedPaymentsPaise = paymentTotal(categorizedPayments, 'linked');
     return {
       purchases,
       payments: categorizedPayments,
-      sharedProviderName: sharedNames.length > 0,
-      projectPurchases,
-      unassignedPurchases,
-      linkedPayments,
-      unassignedPayments: paymentTotal(categorizedPayments, 'unassigned'),
-      balance: projectPurchases - linkedPayments,
+      projectPurchasesPaise,
+      unassignedPurchasesPaise,
+      linkedPaymentsPaise,
+      unassignedPaymentsPaise: paymentTotal(categorizedPayments, 'unassigned'),
+      balancePaise: subtract(projectPurchasesPaise, linkedPaymentsPaise),
     };
   }
 }

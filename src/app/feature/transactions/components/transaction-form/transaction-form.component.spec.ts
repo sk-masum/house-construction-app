@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TransactionFormComponent } from './transaction-form.component';
+import { TransactionService } from '../../../../core/services/transaction.service';
 
 describe('TransactionFormComponent', () => {
   let component: TransactionFormComponent;
@@ -8,7 +9,8 @@ describe('TransactionFormComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TransactionFormComponent]
+      imports: [TransactionFormComponent],
+      providers: [{ provide: TransactionService, useValue: {} }]
     })
     .compileComponents();
 

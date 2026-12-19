@@ -3,63 +3,77 @@ import {
   Material,
   MaterialService,
 } from '../../../../core/services/material.service';
+import { RetailerService } from '../../../../core/services/retailer.service';
 import { TransactionService } from '../../../../core/services/transaction.service';
+import { paiseToRupeeText, subtract, sum } from '../../../../core/money';
+import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
+import { MaterialDetailGroup } from '../../models/material.model';
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+
+// Indian digit grouping for exact paise, without floating point.
+function formatRupees(paise: number): string {
+  const [whole, fraction] = paiseToRupeeText(Math.abs(paise)).split('.');
+  const grouped = new Intl.NumberFormat('en-IN').format(BigInt(whole));
+  return fraction === '00' ? grouped : `${grouped}.${fraction}`;
+}
 
 @Component({
   selector: 'app-retailer-details',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, NzIconModule, NzPopconfirmModule],
+  imports: [DatePipe, PaisePipe, NzIconModule, NzPopconfirmModule],
   templateUrl: './retailer-details.component.html',
   styleUrl: './retailer-details.component.scss',
 })
 export class RetailerDetailsComponent {
   materialService = inject(MaterialService);
   transactionService = inject(TransactionService);
+  retailerService = inject(RetailerService);
 
-  @Input() retailerDetailGroups: any[] = [];
+  @Input() retailerDetailGroups: MaterialDetailGroup[] = [];
   @Input() retailerName = '';
+  @Input() retailerId: number | null = null;
 
   @Output() deleteMaterialEvent = new EventEmitter<number>();
   @Output() openDrawerEvent = new EventEmitter<Material>();
 
-  async shareRetailerLedger(retailerName: string) {
+  async shareRetailerLedger(retailerId: number) {
+    const retailer = await this.retailerService.getRetailer(retailerId);
+    if (!retailer) return;
+    const retailerName = retailer.name;
+
     // 1. Fetch both Materials and Ledger Payments for this specific retailer
     const [materials, transactions] = await Promise.all([
       this.materialService.getFilteredMaterials({
-        retailers: [retailerName],
+        retailerIds: [retailerId],
       }),
       this.transactionService.getFilteredTransactions({
-        receivers: [retailerName],
+        receiverPartyIds: [retailer.partyId],
       }),
     ]);
 
     // 2. Calculate Totals
-    const totalBilled = materials.reduce(
-      (sum, m) => sum + (m.totalPrice || 0),
-      0,
-    );
-    const totalPaid = transactions.reduce((sum, t) => sum + (t.amount || 0), 0);
-    const dueAmount = totalBilled - totalPaid;
+    const totalBilled = sum(materials, (m) => m.totalPricePaise);
+    const totalPaid = sum(transactions, (t) => t.amountPaise);
+    const dueAmount = subtract(totalBilled, totalPaid);
 
     // 3. Merge and Sort chronologically for the statement table
     const timeline = [
       ...materials.map((m) => ({
         date: m.deliveryDate,
-        desc: `${m.name} (${m.qty})`,
-        bill: m.totalPrice,
+        desc: `${m.materialName} (${m.qty})`,
+        bill: m.totalPricePaise,
         paid: 0,
       })),
       ...transactions.map((t) => ({
         date: t.dateTime,
-        desc: `Payment (${t.provider})`,
+        desc: `Payment (${t.providerName})`,
         bill: 0,
-        paid: t.amount,
+        paid: t.amountPaise,
       })),
     ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
@@ -67,8 +81,8 @@ export class RetailerDetailsComponent {
     const tableBody = timeline.map((item) => [
       new Date(item.date).toLocaleDateString('en-IN'),
       item.desc,
-      item.bill > 0 ? `Rs. ${item.bill.toLocaleString('en-IN')}` : '-',
-      item.paid > 0 ? `Rs. ${item.paid.toLocaleString('en-IN')}` : '-',
+      item.bill > 0 ? `Rs. ${formatRupees(item.bill)}` : '-',
+      item.paid > 0 ? `Rs. ${formatRupees(item.paid)}` : '-',
     ]);
 
     // 5. Initialize PDF Document
@@ -87,13 +101,13 @@ export class RetailerDetailsComponent {
 
     // Financial Summary
     doc.setTextColor(0);
-    doc.text(`Total Bill: Rs. ${totalBilled.toLocaleString('en-IN')}`, 14, 38);
-    doc.text(`Total Paid: Rs. ${totalPaid.toLocaleString('en-IN')}`, 14, 44);
+    doc.text(`Total Bill: Rs. ${formatRupees(totalBilled)}`, 14, 38);
+    doc.text(`Total Paid: Rs. ${formatRupees(totalPaid)}`, 14, 44);
 
     const dueText =
       dueAmount < 0
-        ? `Advance Given: Rs. ${Math.abs(dueAmount).toLocaleString('en-IN')}`
-        : `Outstanding Due: Rs. ${dueAmount.toLocaleString('en-IN')}`;
+        ? `Advance Given: Rs. ${formatRupees(dueAmount)}`
+        : `Outstanding Due: Rs. ${formatRupees(dueAmount)}`;
     doc.setFont('helvetica', 'bold');
     doc.text(dueText, 14, 50);
 

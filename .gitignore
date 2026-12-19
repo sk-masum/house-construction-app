@@ -40,3 +40,14 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Credentials and local database files. Never commit these.
+.env
+.env.*
+!.env.example
+/src/environments/environment.development.ts
+/databases/
+*.db
+*.db-wal
+*.db-shm
+backup-before-*

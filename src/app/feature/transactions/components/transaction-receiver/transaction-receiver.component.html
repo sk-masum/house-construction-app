@@ -4,9 +4,9 @@
       <p>No receivers found.</p>
     </div>
   }
-  @for (group of receiverGroups; track group.name) {
+  @for (group of receiverGroups; track group.partyId) {
     <div
-      (click)="openDetailEvent.emit({ name: group.name, type: 'receiver' })"
+      (click)="openDetailEvent.emit({ partyId: group.partyId, name: group.name })"
       class="surface-card surface-card-interactive p-4 rounded-xl flex justify-between items-center transition-colors cursor-pointer"
     >
       <div>
@@ -22,7 +22,7 @@
           Total Paid
         </p>
         <p class="text-lg font-semibold text-white m-0">
-          ₹{{ group.totalAmount | number: "1.0-0" }}
+          ₹{{ group.totalAmountPaise | paise: "1.0-0" }}
         </p>
       </div>
     </div>

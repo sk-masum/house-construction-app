@@ -1,47 +1,52 @@
 import { Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
 import { CoreDbService } from './core-db.service';
+import { ensureLookup, GENERAL_CATEGORY, LookupTable } from './lookup.service';
+import { MAX_RATE_PAISE, sum } from '../money';
 
 export type DirectoryKind = 'retailers' | 'contractors';
 
 export interface DirectoryEntry {
+  id: number;
+  partyId: number;
+  name: string;
+  categoryId: number;
+  category: string;
+  phone: string | null;
+  defaultRatePaise: number;
+  archived: boolean;
+}
+
+export interface DirectoryInput {
   id?: number | null;
   name: string;
-  category?: string;
+  category: string;
   phone?: string | null;
-  defaultRate: number;
+  defaultRatePaise: number;
 }
 
 export interface DirectoryChange {
   kind: DirectoryKind;
-  previousName?: string;
-  name?: string;
 }
 
 export interface DirectoryDefinition {
   kind: DirectoryKind;
-  rateColumn: 'deliveryCharge' | 'sqftRate';
-  idsTable: 'retailer_ids' | 'contractor_ids';
-  idNameColumn: 'retailerName' | 'contractorName';
+  rateColumn: 'default_delivery_paise' | 'default_rate_paise';
+  categoryTable: LookupTable;
   label: 'retailer' | 'service provider';
-  references: ReadonlyArray<{
-    table: 'materials' | 'projects' | 'contractor_bills';
-    column: 'retailerName' | 'contractorName';
-  }>;
-  otherNames: string;
 }
 
 export interface DirectoryOperations {
   getEntries(): Promise<DirectoryEntry[]>;
-  saveEntry(entry: DirectoryEntry, previousName: string | null): Promise<DirectoryEntry>;
-  deleteEntry(name: string): Promise<void>;
+  saveEntry(entry: DirectoryInput): Promise<DirectoryEntry>;
+  deleteEntry(id: number): Promise<void>;
 }
 
 export interface DirectoryPayment {
   id: number;
-  amount: number | null;
-  dateTime: string | null;
-  provider: string;
+  amountPaise: number;
+  dateTime: string;
+  providerName: string;
   projectId: number | null;
   projectName: string | null;
   scope: 'linked' | 'unassigned' | 'other';
@@ -60,9 +65,28 @@ export function categorizePayments(
 }
 
 export function paymentTotal(payments: DirectoryPayment[], scope: DirectoryPayment['scope']): number {
-  return payments.reduce(
-    (total, payment) => total + (payment.scope === scope ? payment.amount ?? 0 : 0), 0,
-  );
+  return sum(payments.filter((payment) => payment.scope === scope), (payment) => payment.amountPaise);
+}
+
+const ENTRY_SQL = (definition: DirectoryDefinition) => `
+  SELECT d.id AS id, d.party_id AS partyId, p.display_name AS name, c.id AS categoryId, c.name AS category,
+         d.phone AS phone, d.${definition.rateColumn} AS defaultRatePaise,
+         CASE WHEN d.archived_at IS NULL THEN 0 ELSE 1 END AS archived
+  FROM ${definition.kind} d
+  JOIN parties p ON p.id = d.party_id
+  JOIN ${definition.categoryTable} c ON c.id = d.category_id`;
+
+function toEntry(row: any): DirectoryEntry {
+  return {
+    id: Number(row.id),
+    partyId: Number(row.partyId),
+    name: String(row.name),
+    categoryId: Number(row.categoryId),
+    category: String(row.category),
+    phone: row.phone === null || row.phone === undefined ? null : String(row.phone),
+    defaultRatePaise: Number(row.defaultRatePaise),
+    archived: Number(row.archived) === 1,
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -71,151 +95,120 @@ export class DirectoryService {
 
   constructor(private coreDb: CoreDbService) {}
 
+  /** Active entries only: archived entries stay linked to their history but leave the lists. */
   async getEntries(definition: DirectoryDefinition): Promise<DirectoryEntry[]> {
-    const { kind, rateColumn, idsTable, idNameColumn } = definition;
-    return this.coreDb.query<DirectoryEntry>(
-      `SELECT ids.id, entry.name, entry.category, entry.phone, entry.${rateColumn} AS defaultRate
-       FROM ${kind} entry LEFT JOIN ${idsTable} ids ON ids.${idNameColumn} = entry.name
-       ORDER BY entry.name COLLATE NOCASE`,
+    const rows = await this.coreDb.query(
+      `${ENTRY_SQL(definition)} WHERE d.archived_at IS NULL ORDER BY p.display_name COLLATE NOCASE, d.id`,
     );
+    return rows.map(toEntry);
   }
 
+  /** By ID, including archived entries (history pages keep working after a delete). */
   async getEntry(definition: DirectoryDefinition, id: number): Promise<DirectoryEntry | null> {
-    const { kind, rateColumn, idsTable, idNameColumn } = definition;
-    const entries = await this.coreDb.query<DirectoryEntry>(
-      `SELECT ids.id, entry.name, entry.category, entry.phone, entry.${rateColumn} AS defaultRate
-       FROM ${kind} entry JOIN ${idsTable} ids ON ids.${idNameColumn} = entry.name WHERE ids.id = ?`,
-      [id],
-    );
-    return entries[0] ?? null;
+    const rows = await this.coreDb.query(`${ENTRY_SQL(definition)} WHERE d.id = ?`, [id]);
+    return rows[0] ? toEntry(rows[0]) : null;
   }
 
-  getNameMatchedPayments(name: string): Promise<Omit<DirectoryPayment, 'scope'>[]> {
-    return this.coreDb.query(
-      `SELECT t.id, t.amount, t.dateTime, t.provider, t.projectId, p.name AS projectName
-       FROM transactions t LEFT JOIN projects p ON p.id = t.projectId
-       WHERE TRIM(t.receiver) = ? ORDER BY t.dateTime DESC, t.id DESC`,
-      [name],
+  async getPartyPayments(partyId: number): Promise<Omit<DirectoryPayment, 'scope'>[]> {
+    const rows = await this.coreDb.query(
+      `SELECT t.id AS id, t.amount_paise AS amountPaise, t.date_time AS dateTime,
+              provider.display_name AS providerName, t.project_id AS projectId, pr.name AS projectName
+       FROM transactions t
+       JOIN parties provider ON provider.id = t.provider_party_id
+       LEFT JOIN projects pr ON pr.id = t.project_id
+       WHERE t.receiver_party_id = ?
+       ORDER BY t.date_time DESC, t.id DESC`,
+      [partyId],
     );
+    return rows.map((row: any) => ({
+      id: Number(row.id),
+      amountPaise: Number(row.amountPaise),
+      dateTime: String(row.dateTime),
+      providerName: String(row.providerName),
+      projectId: row.projectId === null ? null : Number(row.projectId),
+      projectName: row.projectName === null ? null : String(row.projectName),
+    }));
   }
 
-  async saveEntry(
-    definition: DirectoryDefinition,
-    entry: DirectoryEntry,
-    previousName: string | null = null,
-  ): Promise<DirectoryEntry> {
-    const { kind, rateColumn, idsTable, idNameColumn, label, otherNames } = definition;
-    const normalized = {
-      name: entry.name.trim(),
-      category: entry.category?.trim() || 'General',
-      phone: entry.phone?.trim() || null,
-      defaultRate: entry.defaultRate,
-    };
+  async saveEntry(definition: DirectoryDefinition, entry: DirectoryInput): Promise<DirectoryEntry> {
+    const { kind, rateColumn, categoryTable, label } = definition;
+    const name = entry.name.trim();
+    const phone = entry.phone?.trim() || null;
     if (
-      !normalized.name ||
-      !Number.isFinite(normalized.defaultRate) ||
-      normalized.defaultRate < 0
+      !name ||
+      !Number.isSafeInteger(entry.defaultRatePaise) ||
+      entry.defaultRatePaise < 0 ||
+      entry.defaultRatePaise > MAX_RATE_PAISE
     ) {
-      throw new Error(
-        'Enter a name and a valid non-negative amount for every entry.',
-      );
+      throw new Error('Enter a name and a valid non-negative amount for every entry.');
     }
-    const references = [
-      ...definition.references,
-      { table: 'transactions', column: 'receiver' },
-      { table: 'transactions', column: 'provider' },
-    ];
-    const saved = await this.coreDb.transaction(async (transaction) => {
-      const savedEntry = async (): Promise<DirectoryEntry> => {
-        const result = await transaction.execute({
-          sql: `SELECT id FROM ${idsTable} WHERE ${idNameColumn} = ?`,
-          args: [normalized.name],
+
+    const savedId = await this.coreDb.transaction(async (transaction) => {
+      const categoryId = await ensureLookup(transaction, categoryTable, entry.category?.trim() || GENERAL_CATEGORY);
+      const duplicate = await transaction.execute({
+        sql: `SELECT d.id FROM ${kind} d JOIN parties p ON p.id = d.party_id
+              WHERE d.archived_at IS NULL AND p.display_name = ? COLLATE NOCASE AND d.id <> ?`,
+        args: [name, entry.id ?? 0],
+      });
+      if (duplicate.rows.length > 0) {
+        throw new Error(`That name is already used by another ${label}. Edit the existing entry instead.`);
+      }
+
+      if (entry.id === null || entry.id === undefined) {
+        const party = await transaction.execute({
+          sql: `INSERT INTO parties (display_name, original_name, origin) VALUES (?, ?, 'user')`,
+          args: [name, name],
         });
-        const id = Number(result.rows[0]?.['id']);
-        if (!Number.isSafeInteger(id) || id < 1) {
-          throw new Error(`Could not find the ${label} ID. Please retry.`);
-        }
-        return { ...normalized, id };
-      };
+        const created = await transaction.execute({
+          sql: `INSERT INTO ${kind} (party_id, category_id, ${rateColumn}, phone) VALUES (?, ?, ?, ?)`,
+          args: [Number(party.lastInsertRowid), categoryId, entry.defaultRatePaise, phone],
+        });
+        return Number(created.lastInsertRowid);
+      }
+
       const existing = await transaction.execute({
-        sql: `SELECT name FROM ${kind} WHERE name = ?`,
-        args: [normalized.name],
+        sql: `SELECT party_id FROM ${kind} WHERE id = ? AND archived_at IS NULL`,
+        args: [entry.id],
       });
-      if (normalized.name !== previousName && existing.rows.length > 0) {
-        throw new Error('That name already exists. Edit the existing entry instead.');
-      }
-
-      if (previousName === null) {
-        await transaction.execute({
-          sql: `INSERT INTO ${kind} (name, category, phone, ${rateColumn}) VALUES (?, ?, ?, ?)`,
-          args: [normalized.name, normalized.category, normalized.phone, normalized.defaultRate],
-        });
-        return savedEntry();
-      }
-
-      if (normalized.name !== previousName) {
-        const sharedName = await transaction.execute({
-          sql: `SELECT name FROM (${otherNames}) WHERE TRIM(name) IN (?, ?) LIMIT 1`,
-          args: [previousName, normalized.name],
-        });
-        if (sharedName.rows.length > 0) {
-          throw new Error(
-            'This name is also used by the other directory or its historical records. ' +
-            'A rename would mix payment histories; you can still edit the default amount.',
-          );
-        }
-        const historyNames = references.map((reference) =>
-          `SELECT TRIM(${reference.column}) AS name FROM ${reference.table}`,
-        ).join(' UNION ');
-        const existingHistory = await transaction.execute({
-          sql: `SELECT name FROM (${historyNames}) WHERE name = ? LIMIT 1`,
-          args: [normalized.name],
-        });
-        if (existingHistory.rows.length > 0) {
-          throw new Error(
-            'That name is already used in historical records. Choose a different name to avoid merging histories.',
-          );
-        }
-      }
-      const updated = await transaction.execute({
-        sql: `UPDATE ${kind} SET name = ?, category = ?, phone = ?, ${rateColumn} = ? WHERE name = ?`,
-        args: [normalized.name, normalized.category, normalized.phone, normalized.defaultRate, previousName],
-      });
-
-      if (updated.rowsAffected === 0) {
+      if (existing.rows.length === 0) {
         throw new Error('This entry no longer exists. Close and reopen the list to refresh.');
       }
-
-      if (normalized.name !== previousName) {
-        for (const reference of references) {
-          await transaction.execute({
-            sql: `UPDATE ${reference.table} SET ${reference.column} = ? WHERE TRIM(${reference.column}) = ?`,
-            args: [normalized.name, previousName],
-          });
-        }
-      }
-      return savedEntry();
+      await transaction.execute({
+        sql: `UPDATE parties SET display_name = ? WHERE id = ?`,
+        args: [name, Number(existing.rows[0]['party_id'])],
+      });
+      await transaction.execute({
+        sql: `UPDATE ${kind} SET category_id = ?, ${rateColumn} = ?, phone = ? WHERE id = ?`,
+        args: [categoryId, entry.defaultRatePaise, phone, entry.id],
+      });
+      return entry.id;
     });
 
-    this.entriesChanged$.next({
-      kind,
-      ...(previousName !== null && previousName !== normalized.name
-        ? { previousName, name: normalized.name }
-        : {}),
-    });
+    const saved = await this.getEntry(definition, savedId);
+    if (!saved) throw new Error(`Could not read back the saved ${label}. Please reload.`);
+    this.entriesChanged$.next({ kind });
     return saved;
   }
 
-  async deleteEntry(definition: DirectoryDefinition, name: string): Promise<void> {
+  /** Archives the entry (and its party when no other active role uses it); history stays linked. */
+  async deleteEntry(definition: DirectoryDefinition, id: number): Promise<void> {
     const { kind } = definition;
     await this.coreDb.transaction(async (transaction) => {
-      const deleted = await transaction.execute({
-        sql: `DELETE FROM ${kind} WHERE name = ?`,
-        args: [name],
+      const archived = await transaction.execute({
+        sql: `UPDATE ${kind} SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              WHERE id = ? AND archived_at IS NULL RETURNING party_id`,
+        args: [id],
       });
-      if (deleted.rowsAffected === 0) {
+      if (archived.rows.length === 0) {
         throw new Error('This entry no longer exists. Close and reopen the list to refresh.');
       }
+      await transaction.execute({
+        sql: `UPDATE parties SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+              WHERE id = ? AND archived_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM retailers WHERE party_id = parties.id AND archived_at IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM contractors WHERE party_id = parties.id AND archived_at IS NULL)`,
+        args: [Number(archived.rows[0]['party_id'])],
+      });
     });
     this.entriesChanged$.next({ kind });
   }

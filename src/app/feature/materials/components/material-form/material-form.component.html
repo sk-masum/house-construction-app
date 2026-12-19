@@ -18,7 +18,7 @@
         class="text-2xl font-bold text-white transition-all duration-300"
         [ngClass]="{ 'scale-125': priceUpdateAnimation }"
       >
-        ₹{{ materialForm.get("totalPrice")?.value | number: "1.0-0" }}
+        ₹{{ materialForm.get("totalPricePaise")?.value | paise: "1.0-0" }}
       </span>
       <!-- Glow effect on price update -->
       @if (priceUpdateAnimation) {
@@ -38,13 +38,15 @@
       Retailer <span class="text-red-500">*</span>
     </label>
     <app-select
-      formControlName="retailerName"
+      formControlName="retailerId"
       [options]="retailerOptions"
+      valueKey="id"
+      labelKey="name"
       placeholder="Select retailer"
     ></app-select>
     @if (
-      materialForm.get("retailerName")?.hasError("required") &&
-      materialForm.get("retailerName")?.touched
+      materialForm.get("retailerId")?.hasError("required") &&
+      materialForm.get("retailerId")?.touched
     ) {
       <p class="text-red-500 text-xs mt-1">Please select a retailer</p>
     }
@@ -56,13 +58,15 @@
       Material Name <span class="text-red-500">*</span>
     </label>
     <app-select
-      formControlName="name"
-      [options]="dynamicMaterialOptions"
+      formControlName="materialId"
+      [options]="materialOptions"
+      valueKey="id"
+      labelKey="name"
       placeholder="Select material"
     ></app-select>
     @if (
-      materialForm.get("name")?.hasError("required") &&
-      materialForm.get("name")?.touched
+      materialForm.get("materialId")?.hasError("required") &&
+      materialForm.get("materialId")?.touched
     ) {
       <p class="text-red-500 text-xs mt-1">Please select a material</p>
     }
@@ -167,4 +171,7 @@
   >
     Save Material
   </button>
+  @if (submitError) {
+    <p role="alert" class="text-red-500 text-xs mt-2">{{ submitError }}</p>
+  }
 </form>

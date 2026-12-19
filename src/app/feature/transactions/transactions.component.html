@@ -23,7 +23,7 @@
   @if (activeView === "receiver") {
     <app-transaction-receiver
       [receiverGroups]="receiverGroups"
-      (openDetailEvent)="openDetail($event.name, $event.type)"
+      (openDetailEvent)="openDetail($event.partyId, $event.name)"
     ></app-transaction-receiver>
   }
 
@@ -57,8 +57,10 @@
     <ng-container *nzDrawerContent>
       <app-transaction-form
         [transactionForm]="transactionForm"
-        [displayTransactions]="displayTransactions"
-        [directoryReceivers]="directoryReceivers"
+        [providerOptions]="providerOptions"
+        [receiverOptions]="receiverOptions"
+        [errorMessage]="formError"
+        (providerCreated)="onProviderCreated()"
         (submitEvent)="submitForm()"
       ></app-transaction-form>
     </ng-container>

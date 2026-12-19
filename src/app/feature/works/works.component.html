@@ -36,6 +36,10 @@
           <app-contract-details-form
             [projectForm]="workForm"
             [contractorOptions]="contractorOptions"
+            [categoryOptions]="categoryOptions"
+            [serviceTypeOptions]="serviceTypeOptions"
+            [totalPreviewPaise]="projectTotalPreviewPaise"
+            [errorMessage]="errorMessage"
             (saveWorkStep)="saveWorkStep()"
           ></app-contract-details-form>
         </cdk-step>
@@ -48,7 +52,10 @@
           <app-material-estimation-form
             [currentEstimations]="currentEstimations"
             [estimationForm]="estimationForm"
-            [dynamicMaterialOptions]="dynamicMaterialOptions"
+            [materialOptions]="materialOptions"
+            [unitOptions]="unitOptions"
+            [totalPreviewPaise]="estimationTotalPreviewPaise"
+            [errorMessage]="errorMessage"
             (removeEstimation)="removeEstimation($event)"
             (addEstimation)="addEstimation()"
             (closeDrawer)="closeDrawer()"

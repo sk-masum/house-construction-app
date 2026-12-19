@@ -1,12 +1,16 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { subtract } from '../../../../core/money';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 
 export interface MaterialProgress {
+  materialId: number;
   materialName: string;
+  estimatedQtyMilli: number;
   estimatedQty: number;
   unit: string | number;
+  actualQtyMilli: number;
   actualQty: number;
   percent: number;
 }
@@ -20,8 +24,8 @@ export interface MaterialProgress {
 })
 export class MaterialsOverviewComponent implements OnInit {
   @Input({ required: true }) progressData!: MaterialProgress[];
-  @Input({ required: true }) totalEstimatedCost!: number;
-  @Input({ required: true }) totalSpentCost!: number;
+  @Input({ required: true }) totalEstimatedCostPaise!: number;
+  @Input({ required: true }) totalSpentCostPaise!: number;
 
   hasOverPurchased = false;
 
@@ -30,7 +34,7 @@ export class MaterialsOverviewComponent implements OnInit {
   }
 
   checkOverPurchased() {
-    this.hasOverPurchased = this.progressData.some((m) => m.actualQty > m.estimatedQty);
+    this.hasOverPurchased = this.progressData.some((m) => m.actualQtyMilli > m.estimatedQtyMilli);
   }
 
   get totalMaterials(): number {
@@ -44,8 +48,8 @@ export class MaterialsOverviewComponent implements OnInit {
   }
 
   get budgetVariance(): number {
-    if (this.totalEstimatedCost === 0) return 0;
-    return Math.round(((this.totalSpentCost - this.totalEstimatedCost) / this.totalEstimatedCost) * 100);
+    if (this.totalEstimatedCostPaise === 0) return 0;
+    return Math.round((subtract(this.totalSpentCostPaise, this.totalEstimatedCostPaise) / this.totalEstimatedCostPaise) * 100);
   }
 
   get budgetVarianceLabel(): string {
@@ -77,7 +81,7 @@ export class MaterialsOverviewComponent implements OnInit {
   }
 
   isOverPurchased(material: MaterialProgress): boolean {
-    return material.actualQty > material.estimatedQty;
+    return material.actualQtyMilli > material.estimatedQtyMilli;
   }
 
   getQtyColor(material: MaterialProgress): string {

@@ -8,15 +8,18 @@ import {
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { RetailerViewComponent } from './components/retailer-view/retailer-view.component';
 import { ProjectService } from '../../core/services/project.service';
-import { DirectoryService } from '../../core/services/directory.service';
+import { DirectoryEntry, DirectoryService } from '../../core/services/directory.service';
 import { RetailerService } from '../../core/services/retailer.service';
 import { MaterialCardComponent } from './components/material-card/material-card.component';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import {
+  calculatePurchaseTotal,
+  CatalogMaterial,
   Material,
   MaterialFilters,
+  MaterialInput,
   MaterialService,
 } from '../../core/services/material.service';
 import {
@@ -30,16 +33,33 @@ import {
   Transaction,
   TransactionService,
 } from '../../core/services/transaction.service';
-import { MaterialFormComponent } from './components/material-form/material-form.component';
+import { MaterialFormComponent, RetailerOption } from './components/material-form/material-form.component';
 import { RetailerDetailsComponent } from './components/retailer-details/retailer-details.component';
 import {
+  MaterialDetailGroup,
+  MaterialDetailRequest,
   MaterialSummary,
   RetailerSummary,
-  MaterialViewType,
-  isDeliveryPerUnit,
 } from './models/material.model';
 import { MaterialViewComponent } from './components/material-view/material-view.component';
 import { DateViewComponent } from './components/date-view/date-view.component';
+import {
+  add,
+  milliToQuantity,
+  paiseToRupees,
+  quantityToMilli,
+  rateToPaise,
+  subtract,
+  MoneyError,
+} from '../../core/money';
+
+interface DateGroup {
+  dateKey: string;
+  displayDate: string;
+  totalPricePaise: number;
+  count: number;
+  items: Material[];
+}
 
 @Component({
   selector: 'app-materials',
@@ -66,10 +86,12 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   private directoryService = inject(DirectoryService);
   private retailerService = inject(RetailerService);
   private workSub!: Subscription;
-  private materialDefaultsSub!: Subscription;
+  private catalogSub!: Subscription;
   private directorySub!: Subscription;
-  retailerOptions: string[] = [];
-  deliveryDefaults: Record<string, number> = {};
+  private retailerEntries: DirectoryEntry[] = [];
+  private catalog: CatalogMaterial[] = [];
+  retailerOptions: RetailerOption[] = [];
+  materialOptions: CatalogMaterial[] = [];
 
   readonly tabs: TabConfig[] = [
     { label: 'By Date', value: 'date' },
@@ -77,20 +99,17 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     { label: 'By Retailer', value: 'retailer' },
   ];
 
-  dateGroups: any[] = [];
+  dateGroups: DateGroup[] = [];
   isLoading = true;
-
-  dynamicMaterialOptions: string[] = [];
-  dynamicPriceDefaults: Record<string, number> = {};
 
   // Form States
   isDrawerVisible = false;
+  formError = '';
   materialForm!: FormGroup;
   filterForm!: FormGroup;
 
   // View & Data States
   activeView: 'date' | 'material' | 'retailer' = 'date';
-  // rawMaterials: Material[] = [];
   displayMaterials: Material[] = [];
   sortOrder: 'desc' | 'asc' = 'desc';
 
@@ -100,9 +119,10 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
   // Drill-Down Detail State
   isDetailVisible = false;
+  detailId: number | null = null;
   detailTitle = '';
   detailItems: Material[] = [];
-  retailerDetailGroups: any[] = [];
+  retailerDetailGroups: MaterialDetailGroup[] = [];
   currentSqlFilters: MaterialFilters = {};
 
   private formSub!: Subscription;
@@ -115,40 +135,17 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
   async ngOnInit() {
     this.initForm();
-    this.materialDefaultsSub =
-      this.materialService.materialDefaultsChanged$.subscribe(() =>
-        this.loadMasterData(),
-      );
+    this.catalogSub = this.materialService.catalogChanged$.subscribe(
+      async () => {
+        await this.loadMasterData();
+        await this.reloadAfterChange();
+      },
+    );
     this.directorySub = this.directoryService.entriesChanged$.subscribe(
-      async ({ kind, previousName, name }) => {
+      async ({ kind }) => {
         if (kind !== 'retailers') return;
-        if (previousName && name) {
-          if (this.materialForm.get('retailerName')?.value === previousName) {
-            this.materialForm.patchValue(
-              { retailerName: name },
-              { emitEvent: false },
-            );
-          }
-          const retailers: string[] =
-            this.filterForm.get('retailers')?.value || [];
-          this.filterForm.patchValue(
-            {
-              retailers: retailers.map((retailer) =>
-                retailer === previousName ? name : retailer,
-              ),
-            },
-            { emitEvent: false },
-          );
-          if (
-            this.activeView === 'retailer' &&
-            this.detailTitle === previousName
-          ) {
-            this.detailTitle = name;
-          }
-          await this.loadMaterials();
-          if (this.isDetailVisible) await this.updateDetailView();
-        }
         await this.loadRetailerDefaults();
+        await this.reloadAfterChange();
       },
     );
     await Promise.all([this.loadMasterData(), this.loadRetailerDefaults()]);
@@ -161,20 +158,21 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     });
   }
 
+  private async reloadAfterChange() {
+    await this.loadMaterials();
+    if (this.isDetailVisible) await this.updateDetailView();
+  }
+
   async loadMasterData() {
-    this.dynamicPriceDefaults =
-      await this.materialService.getMaterialDefaults();
-    this.dynamicMaterialOptions = Object.keys(this.dynamicPriceDefaults);
+    this.catalog = await this.materialService.getCatalog();
+    this.materialOptions = this.catalog;
     this.cdr.detectChanges();
   }
 
   async loadRetailerDefaults() {
     try {
-      const retailers = await this.retailerService.getEntries();
-      this.retailerOptions = retailers.map((retailer) => retailer.name);
-      this.deliveryDefaults = Object.fromEntries(
-        retailers.map((retailer) => [retailer.name, retailer.defaultRate]),
-      );
+      this.retailerEntries = await this.retailerService.getEntries();
+      this.retailerOptions = this.retailerEntries.map(({ id, name }) => ({ id, name }));
       this.cdr.markForCheck();
     } catch (error) {
       console.error('Failed to load retailers', error);
@@ -185,36 +183,38 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   initForm(): void {
     this.materialForm = this.fb.group({
       id: [null],
-      name: [null, [Validators.required]],
+      materialId: [null, [Validators.required]],
       qty: [1, [Validators.required, Validators.min(0.01)]],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
-      totalPrice: [{ value: 0, disabled: true }],
+      totalPricePaise: [{ value: 0, disabled: true }],
       deliveryDate: [new Date(), [Validators.required]],
-      retailerName: [null, [Validators.required]],
+      retailerId: [null, [Validators.required]],
       deliveryCharge: [0, [Validators.required, Validators.min(0)]],
     });
 
     this.filterForm = this.fb.group({
-      materials: [[]],
-      retailers: [[]],
+      materialIds: [[]],
+      retailerIds: [[]],
       dateRange: [[]],
     });
 
     // Auto-fill delivery charge based on selected retailer
-    this.materialForm.get('retailerName')?.valueChanges.subscribe((retailer) => {
-      if (retailer && this.deliveryDefaults[retailer] !== undefined) {
+    this.materialForm.get('retailerId')?.valueChanges.subscribe((retailerId) => {
+      const retailer = this.retailerEntries.find((entry) => entry.id === retailerId);
+      if (retailer) {
         this.materialForm.patchValue(
-          { deliveryCharge: this.deliveryDefaults[retailer] },
+          { deliveryCharge: paiseToRupees(retailer.defaultRatePaise) },
           { emitEvent: true },
         );
       }
     });
 
-    // Auto-fill unit price based on selected material name
-    this.materialForm.get('name')?.valueChanges.subscribe((matName) => {
-      if (matName && this.dynamicPriceDefaults[matName] !== undefined) {
+    // Auto-fill unit price based on selected catalog material
+    this.materialForm.get('materialId')?.valueChanges.subscribe((materialId) => {
+      const material = this.catalog.find((item) => item.id === materialId);
+      if (material) {
         this.materialForm.patchValue(
-          { unitPrice: this.dynamicPriceDefaults[matName] },
+          { unitPrice: paiseToRupees(material.defaultPricePaise) },
           { emitEvent: true },
         );
       }
@@ -226,15 +226,23 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   calculateTotal(): void {
-    const qty = this.materialForm.get('qty')?.value || 0;
-    const price = this.materialForm.get('unitPrice')?.value || 0;
-    const delivery = this.materialForm.get('deliveryCharge')?.value || 0;
-    const name = this.materialForm.get('name')?.value;
-
-    this.materialForm.patchValue(
-      { totalPrice: qty * price + (isDeliveryPerUnit(name) ? qty * delivery : delivery) },
-      { emitEvent: false },
-    );
+    const value = this.materialForm.getRawValue();
+    const mode =
+      this.materialOptions.find((item) => item.id === value.materialId)?.deliveryMode ?? 'flat';
+    let totalPricePaise = 0;
+    try {
+      totalPricePaise = calculatePurchaseTotal(
+        {
+          quantityMilli: quantityToMilli(value.qty || 0),
+          unitPricePaise: rateToPaise(value.unitPrice || 0),
+          deliveryChargePaise: rateToPaise(value.deliveryCharge || 0),
+        },
+        mode,
+      );
+    } catch {
+      // The preview shows 0 for input that cannot be priced; submitting reports the exact problem.
+    }
+    this.materialForm.patchValue({ totalPricePaise }, { emitEvent: false });
   }
 
   async loadMaterials() {
@@ -248,8 +256,8 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     const formVals = this.filterForm.value;
 
     this.currentSqlFilters = {
-      materials: formVals.materials || [],
-      retailers: formVals.retailers || [],
+      materialIds: formVals.materialIds || [],
+      retailerIds: formVals.retailerIds || [],
       startDate: formVals.dateRange?.[0]
         ? new Date(
             new Date(formVals.dateRange[0]).setHours(0, 0, 0, 0),
@@ -270,7 +278,7 @@ export class MaterialsComponent implements OnInit, OnDestroy {
       ]);
 
       this.displayMaterials = display;
-      this.retailerGroups = this.buildRetailerSummaries(display, transactions);
+      this.retailerGroups = await this.buildRetailerSummaries(display, transactions);
       this.materialGroups = this.buildMaterialSummaries(display);
       this.buildDateGroups();
     } finally {
@@ -280,77 +288,98 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   private buildMaterialSummaries(materials: Material[]): MaterialSummary[] {
-    const groups = new Map<string, MaterialSummary>();
+    const groups = new Map<number, MaterialSummary>();
     for (const material of materials) {
-      const group = groups.get(material.name) ?? {
-        name: material.name,
+      const group = groups.get(material.materialId) ?? {
+        materialId: material.materialId,
+        name: material.materialName,
         count: 0,
-        totalPrice: 0,
+        totalPricePaise: 0,
+        totalQtyMilli: 0,
         totalQty: 0,
       };
       group.count += 1;
-      group.totalPrice += material.totalPrice || 0;
-      group.totalQty += material.qty || 0;
-      groups.set(material.name, group);
+      group.totalPricePaise = add(group.totalPricePaise, material.totalPricePaise);
+      group.totalQtyMilli = add(group.totalQtyMilli, material.quantityMilli);
+      group.totalQty = milliToQuantity(group.totalQtyMilli);
+      groups.set(material.materialId, group);
     }
     return Array.from(groups.values()).sort(
-      (a, b) => b.totalPrice - a.totalPrice,
+      (a, b) => b.totalPricePaise - a.totalPricePaise,
     );
   }
 
-  private buildRetailerSummaries(
+  private async buildRetailerSummaries(
     materials: Material[],
     transactions: Transaction[],
-  ): RetailerSummary[] {
-    const paymentsByRetailer = new Map<string, number>();
+  ): Promise<RetailerSummary[]> {
+    const partyByRetailer = new Map(
+      this.retailerEntries.map((entry) => [entry.id, entry.partyId]),
+    );
+    // Archived retailers are not in the active list but their purchases still belong to them.
+    const missing = new Set(
+      materials
+        .map((material) => material.retailerId)
+        .filter((retailerId) => !partyByRetailer.has(retailerId)),
+    );
+    const archived = await Promise.all(
+      Array.from(missing, (retailerId) => this.retailerService.getRetailer(retailerId)),
+    );
+    for (const entry of archived) {
+      if (entry) partyByRetailer.set(entry.id, entry.partyId);
+    }
+
+    const paymentsByParty = new Map<number, number>();
     for (const transaction of transactions) {
-      paymentsByRetailer.set(
-        transaction.receiver,
-        (paymentsByRetailer.get(transaction.receiver) ?? 0) +
-          (transaction.amount || 0),
+      paymentsByParty.set(
+        transaction.receiverPartyId,
+        add(paymentsByParty.get(transaction.receiverPartyId) ?? 0, transaction.amountPaise),
       );
     }
 
-    const groups = new Map<string, RetailerSummary>();
+    const groups = new Map<number, RetailerSummary>();
     for (const material of materials) {
-      const group = groups.get(material.retailerName) ?? {
+      const group = groups.get(material.retailerId) ?? {
+        retailerId: material.retailerId,
         name: material.retailerName,
         count: 0,
-        totalPrice: 0,
-        totalPaid: 0,
-        dueAmount: 0,
+        totalPricePaise: 0,
+        totalPaidPaise: 0,
+        dueAmountPaise: 0,
       };
       group.count += 1;
-      group.totalPrice += material.totalPrice || 0;
-      groups.set(material.retailerName, group);
+      group.totalPricePaise = add(group.totalPricePaise, material.totalPricePaise);
+      groups.set(material.retailerId, group);
     }
 
     for (const group of groups.values()) {
-      group.totalPaid = paymentsByRetailer.get(group.name) ?? 0;
-      group.dueAmount = group.totalPrice - group.totalPaid;
+      const partyId = partyByRetailer.get(group.retailerId);
+      group.totalPaidPaise = partyId === undefined ? 0 : (paymentsByParty.get(partyId) ?? 0);
+      group.dueAmountPaise = subtract(group.totalPricePaise, group.totalPaidPaise);
     }
     return Array.from(groups.values()).sort(
-      (a, b) => b.totalPrice - a.totalPrice,
+      (a, b) => b.totalPricePaise - a.totalPricePaise,
     );
   }
 
   buildDateGroups(): void {
-    const dateMap = new Map<string, any>();
+    const dateMap = new Map<string, DateGroup>();
     for (const item of this.displayMaterials) {
       const dateKey = item.deliveryDate.toString().split('T')[0];
-      if (!dateMap.has(dateKey)) {
-        dateMap.set(dateKey, {
+      let group = dateMap.get(dateKey);
+      if (!group) {
+        group = {
           dateKey,
           displayDate: item.deliveryDate,
-          totalPrice: 0,
+          totalPricePaise: 0,
           count: 0,
           items: [],
-        });
+        };
+        dateMap.set(dateKey, group);
       }
-      const dGroup = dateMap.get(dateKey);
-      dGroup.totalPrice += item.totalPrice;
-      dGroup.count++;
-      dGroup.items.push(item);
+      group.totalPricePaise = add(group.totalPricePaise, item.totalPricePaise);
+      group.count++;
+      group.items.push(item);
     }
     this.dateGroups = Array.from(dateMap.values());
   }
@@ -364,16 +393,17 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     this.setView(value as 'date' | 'material' | 'retailer');
   }
 
-  async openDetail(title: string, type: MaterialViewType) {
-    this.detailTitle = title;
+  async openDetail({ id, name, type }: MaterialDetailRequest) {
+    this.detailId = id;
+    this.detailTitle = name;
     this.isDetailVisible = true;
     this.detailItems = []; // Clear old data to prevent flickering
     this.cdr.detectChanges();
 
     // Create a specific filter object for this drill-down
     const drillDownFilters = { ...this.currentSqlFilters };
-    if (type === 'retailer') drillDownFilters.retailers = [title];
-    if (type === 'material') drillDownFilters.materials = [title];
+    if (type === 'retailer') drillDownFilters.retailerIds = [id];
+    if (type === 'material') drillDownFilters.materialIds = [id];
 
     this.detailItems =
       await this.materialService.getFilteredMaterials(drillDownFilters);
@@ -388,10 +418,36 @@ export class MaterialsComponent implements OnInit, OnDestroy {
 
   // --- Form CRUD ---
   openDrawer(material?: Material): void {
+    this.formError = '';
+    this.retailerOptions = this.retailerEntries.map(({ id, name }) => ({ id, name }));
+    this.materialOptions = this.catalog;
     if (material) {
+      // Keep the purchase's own retailer/material selectable even if archived.
+      if (!this.retailerOptions.some((option) => option.id === material.retailerId)) {
+        this.retailerOptions = [
+          ...this.retailerOptions,
+          { id: material.retailerId, name: material.retailerName },
+        ];
+      }
+      if (!this.materialOptions.some((option) => option.id === material.materialId)) {
+        this.materialOptions = [
+          ...this.materialOptions,
+          {
+            id: material.materialId,
+            name: material.materialName,
+            defaultPricePaise: material.unitPricePaise,
+            deliveryMode: material.deliveryMode,
+          },
+        ];
+      }
       this.materialForm.patchValue(
         {
-          ...material,
+          id: material.id,
+          materialId: material.materialId,
+          retailerId: material.retailerId,
+          qty: material.qty,
+          unitPrice: paiseToRupees(material.unitPricePaise),
+          deliveryCharge: paiseToRupees(material.deliveryChargePaise),
           deliveryDate: new Date(material.deliveryDate),
         },
         { emitEvent: false },
@@ -412,36 +468,48 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   async submitForm() {
-    if (this.materialForm.valid) {
-      this.calculateTotal();
-      const formValue = this.materialForm.getRawValue();
+    this.formError = '';
+    if (this.materialForm.invalid) {
+      this.materialForm.markAllAsTouched();
+      this.formError = 'Fill in all required fields correctly.';
+      return;
+    }
 
-      // 1. BULLETPROOF OBJECT CREATION: Bypass Angular form restrictions
-      const materialToSave = {
-        ...formValue,
-        projectId: this.projectService.activeProjectId$.value || null, // Safely inject the context
+    try {
+      const formValue = this.materialForm.getRawValue();
+      const quantityMilli = quantityToMilli(formValue.qty, 'Quantity');
+      if (quantityMilli <= 0) {
+        throw new MoneyError('Quantity must be greater than zero.');
+      }
+      const input: MaterialInput = {
+        id: formValue.id,
+        projectId: this.projectService.activeProjectId$.value || null,
+        materialId: formValue.materialId,
+        retailerId: formValue.retailerId,
+        quantityMilli,
+        unitPricePaise: rateToPaise(formValue.unitPrice, 'Unit price'),
+        deliveryChargePaise: rateToPaise(formValue.deliveryCharge, 'Delivery charge'),
+        deliveryDate:
+          formValue.deliveryDate instanceof Date
+            ? formValue.deliveryDate
+            : new Date(formValue.deliveryDate),
       };
 
-      // 2. Format Date
-      if (!(materialToSave.deliveryDate instanceof Date)) {
-        materialToSave.deliveryDate = new Date(materialToSave.deliveryDate);
-      }
-
-      // Save through the Turso-backed material service.
-      if (materialToSave.id) {
-        await this.materialService.updateMaterial(materialToSave);
+      if (input.id) {
+        await this.materialService.updateMaterial(input);
       } else {
-        delete materialToSave.id;
-        await this.materialService.addMaterial(materialToSave);
+        await this.materialService.addMaterial(input);
       }
-
-      this.closeDrawer();
-      await this.loadMaterials();
-
-      if (this.isDetailVisible) {
-        await this.updateDetailView();
-      }
+    } catch (error) {
+      console.error('Failed to save material', error);
+      this.formError =
+        error instanceof Error ? error.message : 'Could not save the material.';
+      this.cdr.detectChanges();
+      return;
     }
+
+    this.closeDrawer();
+    await this.reloadAfterChange();
   }
 
   async deleteMaterial(id: number) {
@@ -463,14 +531,21 @@ export class MaterialsComponent implements OnInit, OnDestroy {
     // Create a specific filter object for this drill-down
     const drillDownFilters = { ...this.currentSqlFilters };
 
-    if (this.activeView === 'retailer') {
-      drillDownFilters.retailers = [this.detailTitle];
-    } else if (this.activeView === 'material') {
-      drillDownFilters.materials = [this.detailTitle];
+    if (this.detailId !== null) {
+      if (this.activeView === 'retailer') {
+        drillDownFilters.retailerIds = [this.detailId];
+      } else if (this.activeView === 'material') {
+        drillDownFilters.materialIds = [this.detailId];
+      }
     }
 
     this.detailItems =
       await this.materialService.getFilteredMaterials(drillDownFilters);
+
+    // Names are display-only, so pick up renames from the reloaded rows.
+    const first = this.detailItems[0];
+    if (first && this.activeView === 'retailer') this.detailTitle = first.retailerName;
+    if (first && this.activeView === 'material') this.detailTitle = first.materialName;
 
     // Re-run the grouping for the UI
     this.processDetailGroups();
@@ -483,82 +558,54 @@ export class MaterialsComponent implements OnInit, OnDestroy {
   }
 
   resetFilters(): void {
-    this.filterForm.reset({ materials: [], retailers: [], dateRange: [] });
+    this.filterForm.reset({ materialIds: [], retailerIds: [], dateRange: [] });
   }
 
   processDetailGroups() {
-    if (this.activeView === 'retailer') {
-      const map = new Map<string, any>();
+    if (this.activeView !== 'retailer' && this.activeView !== 'material') return;
+    const byRetailer = this.activeView === 'material';
+    const map = new Map<number, MaterialDetailGroup>();
 
-      for (const item of this.detailItems) {
-        if (!map.has(item.name)) {
-          map.set(item.name, {
-            materialName: item.name,
-            totalQty: 0,
-            totalPrice: 0,
-            logsCount: 0,
-            items: [],
-          });
-        }
-        const g = map.get(item.name);
-        g.totalQty += item.qty;
-        g.totalPrice += item.totalPrice;
-        g.logsCount += 1;
-        g.items.push(item);
+    for (const item of this.detailItems) {
+      const key = byRetailer ? item.retailerId : item.materialId;
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          materialName: byRetailer ? item.retailerName : item.materialName,
+          totalQtyMilli: 0,
+          totalQty: 0,
+          totalPricePaise: 0,
+          logsCount: 0,
+          items: [],
+        };
+        map.set(key, group);
       }
+      group.totalQtyMilli = add(group.totalQtyMilli, item.quantityMilli);
+      group.totalPricePaise = add(group.totalPricePaise, item.totalPricePaise);
+      group.logsCount += 1;
+      group.items.push(item);
+    }
 
+    for (const group of map.values()) {
+      group.totalQty = milliToQuantity(group.totalQtyMilli);
       // Sort items inside each group by Date (newest first)
-      for (const group of map.values()) {
-        group.items.sort(
-          (a: any, b: any) =>
-            new Date(b.deliveryDate).getTime() -
-            new Date(a.deliveryDate).getTime(),
-        );
-      }
-
-      // Sort the categories themselves by total price (highest first)
-      this.retailerDetailGroups = Array.from(map.values()).sort(
-        (a, b) => b.totalPrice - a.totalPrice,
-      );
-    } else if (this.activeView === 'material') {
-      const map = new Map<string, any>();
-
-      for (const item of this.detailItems) {
-        if (!map.has(item.retailerName)) {
-          map.set(item.retailerName, {
-            materialName: item.retailerName,
-            totalQty: 0,
-            totalPrice: 0,
-            logsCount: 0,
-            items: [],
-          });
-        }
-        const g = map.get(item.retailerName);
-        g.totalQty += item.qty;
-        g.totalPrice += item.totalPrice;
-        g.logsCount += 1;
-        g.items.push(item);
-      }
-
-      // Sort items inside each group by Date (newest first)
-      for (const group of map.values()) {
-        group.items.sort(
-          (a: any, b: any) =>
-            new Date(b.deliveryDate).getTime() -
-            new Date(a.deliveryDate).getTime(),
-        );
-      }
-
-      // Sort the categories themselves by total price (highest first)
-      this.retailerDetailGroups = Array.from(map.values()).sort(
-        (a, b) => b.totalPrice - a.totalPrice,
+      group.items.sort(
+        (a, b) =>
+          new Date(b.deliveryDate).getTime() -
+          new Date(a.deliveryDate).getTime(),
       );
     }
+
+    // Sort the categories themselves by total price (highest first)
+    this.retailerDetailGroups = Array.from(map.values()).sort(
+      (a, b) => b.totalPricePaise - a.totalPricePaise,
+    );
   }
 
   ngOnDestroy(): void {
     this.directorySub?.unsubscribe();
-    this.materialDefaultsSub?.unsubscribe();
+    this.catalogSub?.unsubscribe();
     if (this.formSub) this.formSub.unsubscribe();
     if (this.filterSub) this.filterSub.unsubscribe();
     if (this.workSub) this.workSub.unsubscribe();

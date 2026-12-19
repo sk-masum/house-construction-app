@@ -8,38 +8,27 @@ The interface uses IBM Plex Sans, loaded from Google Fonts, including form contr
 
 Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
 
+## Data model and migration
+
+All records are linked by integer IDs (parties, retailers, service providers, a shared material catalog, projects, purchases, payments). Money is stored as integer paise and quantities as thousandths; totals use exact integer arithmetic, rounded half-up to the paisa. See [database/README.md](database/README.md) for the schema, money rules, dashboard migration runbook, backup/restore and gated cleanup, and [database/INVENTORY.md](database/INVENTORY.md) for the legacy-object inventory.
+
+The app no longer creates or alters tables. At startup it checks `schema_migrations`/`database_meta` and shows a "Database not ready" screen if the database was not migrated to the version it needs. Deploy this release only after migration 001 has been applied and verified, with writes stopped and old cached clients refreshed.
+
 ## Menu managers
 
 The header menu provides project import/export and links to the dashboard, master prices, retailers and service providers pages.
-Its animated, typography-led sidebar uses a transparent, blurred green background, large manager links, and a divided import/export footer. It supports reduced-motion and reduced-transparency preferences and uses an opaque fallback when backdrop blur is unavailable.
-The `/master-prices` page lets you edit default material prices and add a material. New materials are saved from the Add drawer; use **Save Global Prices** for edits to existing prices. Defaults apply to new material purchases and project estimates; existing records are not changed.
-Retailers store a type and default delivery charge; service providers store a category and default rate per square foot. Choose a predefined retailer type or **Other** for a custom type; entries without a type default to General. Both can have an optional phone number. On either directory page, use **Add** to open the form or select a card to view its history. Each entry has **Edit** and **Delete** actions. **Save Changes** applies edits. Deletion requires confirmation and leaves historical purchases, projects, and payments intact.
+`/master-prices` edits the shared material catalog by ID (name, default price, per-unit delivery). Defaults apply to new purchases and estimates; existing records are not changed.
+Retailers and service providers have a category, a default amount (delivery charge / rate) and an optional phone. **Delete** archives the entry: it leaves the lists, history stays linked and its detail page still opens. Recreating a same-named entry creates a new identity. Renaming only changes the displayed name; history follows the ID.
 
-Retailer and service-provider data are handled by their respective services; `DirectoryService` shares directory persistence, change notifications and payment matching.
+Transaction providers and receivers are parties chosen by ID (providers such as banks, wallets or cash can be added inline). Same-name parties are never merged automatically.
 
-These lists persist in the configured database. Existing retailer names and service providers are added once during database initialization without overwriting saved defaults. Deleted entries are not recreated on restart. Service provider defaults are initially taken from their latest square-foot project when available, otherwise zero.
+Delivery follows each catalog material's delivery mode: per-unit (rate x quantity, e.g. Sand, Stone) or flat. Recorded totals are kept until a purchase is edited and saved.
 
-Selecting a retailer fills the delivery charge on a material purchase. Selecting a service provider fills the service rate only for **Sq Ft** projects. The transaction receiver dropdown separates **Retailers** and **Contractors** into groups and refreshes when the form opens. A name belonging to both lists appears in both groups; saved receiver values remain names. Historical names no longer in either directory appear under **Previous Receivers**. Changing defaults does not rewrite existing purchases or projects.
+Project JSON backups use format version 3 (portable, INR paise, no database IDs). Import asks what to do with every item that already exists (link or create separately) and writes the project atomically. Format 1/2 files are still accepted when their amounts are exactly representable in paise. Project backups are not full database backups: use `turso db export` (see database/README.md).
 
-For Sand and Stone, delivery is a per-unit rate multiplied by quantity. For other materials, delivery is an editable flat charge. Existing purchases retain their saved totals until edited and saved, when the current rule is applied.
+## Credentials
 
-Renaming updates the matching purchase/project/contractor-bill names and ledger receiver/provider names in one transaction, without changing historical amounts. Duplicate names and renames that would merge existing histories are rejected. Names shared between retailer and service provider histories cannot be renamed because the ledger cannot distinguish those identities; their default amounts remain editable.
-
-Select a service provider to open `/service-providers/details/:id` and switch between projects, name-matched payments and historical bills across all projects. The project balance subtracts only payments linked to that provider's projects from their project service charges. Unassigned payments, payments on other projects and historical bills are shown but excluded. A warning appears when the same name is also used by a retailer, because those payments cannot be distinguished reliably. Provider IDs remain unchanged when names are edited.
-
-Select a retailer card to open its `/details/:id` page and switch between purchases and name-matched payments across projects. Its balance subtracts payments linked to projects with purchases from that retailer from the linked purchase totals. Unassigned purchases and payments, purchases with unavailable projects, and payments on other projects are displayed but excluded. A shared service-provider name triggers a warning because matching payments may include service-provider payments. Retailer IDs remain unchanged when names are edited.
-
-On startup, existing retailers and service providers receive persistent IDs through a database migration. Back up the database before deploying this change.
-
-The database upgrade renames the builders table and material purchase column to retailers. Back up the database before deploying and update all app clients together: older versions cannot use the renamed schema. Project backup imports accept the older `builderName` field; new exports use `retailerName`. Project backups do not include directory entries or phone numbers.
-
-If an empty legacy builders table exists alongside retailers, initialization leaves it untouched and continues. If builders contains entries, initialization stops for manual reconciliation to avoid merging or losing directory data.
-
-## Local data storage
-
-Materials and ledger entries are stored locally in SQLite. OPFS is used when available; the current main-thread implementation uses SQLite's persistent `localStorage` backend otherwise. It does not fall back to temporary memory storage.
-
-Data survives page refreshes on the same origin (scheme, hostname, and port). Clearing site data removes the database; private browsing and browser storage quotas can restrict persistence. Use the dashboard CSV exports for backups. Data already lost from the previous temporary-memory backend cannot be recovered by this change.
+The app connects to Turso directly from the browser, so the token in the production bundle is visible to every visitor and cannot enforce an access boundary. This is an accepted risk. Use a token with the narrowest permissions available, keep `.env` and `src/environments/environment.development.ts` untracked (copy the `*.example` files), and rotate the token if it was ever shared. A token and a database export were previously committed and remain in git history: rotate and revoke the old token when you are ready (not done automatically).
 
 ## Code scaffolding
 
@@ -69,7 +58,7 @@ The root `vercel.json` configures `npm ci`, the production build, and the Angula
 
 Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
 
-Run `node --test src/app/core/services/*migration.test.mjs src/app/core/services/retailer-integration.test.mjs` for the isolated local database migration and retailer workflow tests.
+Run `node database/tools/rehearse.mjs --base <copy-of-legacy.db>` to rehearse the database migration on isolated copies (needs `sqlite3` and `sqld`).
 
 ## Running end-to-end tests
 
