@@ -1,3 +1,4 @@
+import { CardComponent } from '../../shared/components/card/card.component';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -26,7 +27,7 @@ function toRow(material: CatalogMaterial): MaterialPrice {
 @Component({
   selector: 'app-material-manager',
   standalone: true,
-  imports: [FormsModule, NzDrawerModule, NzSpinModule, PageHeaderComponent],
+  imports: [CardComponent, FormsModule, NzDrawerModule, NzSpinModule, PageHeaderComponent],
   templateUrl: './material-manager.component.html',
 })
 export class MaterialManagerComponent implements OnInit, OnDestroy {

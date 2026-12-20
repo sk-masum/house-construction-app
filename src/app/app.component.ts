@@ -22,6 +22,7 @@ export class AppComponent {
   dbError = signal<string | null>(null);
   activeTab = signal('dashboard');
   hideBottomDock = signal(false);
+  hideProjectSelector = signal(false);
   dockItems = [
     { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
     { id: 'materials', label: 'Materials', href: '/materials' },
@@ -30,7 +31,6 @@ export class AppComponent {
       label: 'Transactions',
       href: '/transactions',
     },
-    { id: 'projects', label: 'Projects', href: '/projects' },
   ];
 
   constructor() {
@@ -52,6 +52,7 @@ export class AppComponent {
       let route = this.router.routerState.snapshot.root;
       while (route.firstChild) route = route.firstChild;
       this.hideBottomDock.set(route.data['hideBottomDock'] === true);
+      this.hideProjectSelector.set(route.data['hideProjectSelector'] === true);
     });
   }
 

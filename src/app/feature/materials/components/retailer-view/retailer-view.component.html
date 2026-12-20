@@ -5,13 +5,14 @@
     </div>
   }
   @for (group of retailerGroups; track group.retailerId) {
+    <app-card radius="2xl">
     <div
       (click)="openDetail(group)"
-      class="bg-neutral-800 p-4 rounded-xl border border-neutral-700 shadow-sm flex flex-col active:bg-neutral-700 transition-colors cursor-pointer"
+      class="flex flex-col cursor-pointer"
     >
       <div class="flex justify-between items-start mb-3">
         <div>
-          <h3 class="text-lg font-bold text-blue-400 m-0">
+          <h3 class="text-lg font-bold text-white m-0">
             {{ group.name }}
           </h3>
           <p class="text-xs text-neutral-400 m-0">
@@ -71,5 +72,6 @@
         </div>
       </div>
     </div>
+    </app-card>
   }
 </div>

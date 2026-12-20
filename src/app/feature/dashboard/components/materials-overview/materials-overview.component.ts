@@ -12,6 +12,7 @@ export interface MaterialProgress {
   unit: string | number;
   actualQtyMilli: number;
   actualQty: number;
+  overQty: number;
   percent: number;
 }
 
@@ -75,7 +76,7 @@ export class MaterialsOverviewComponent implements OnInit {
 
   getStatusIcon(percent: number): string {
     if (percent >= 100) return 'check-circle';
-    if (percent >= 75) return 'progress';
+    if (percent >= 75) return 'sync';
     if (percent >= 50) return 'clock-circle';
     return 'exclamation-circle';
   }

@@ -1,13 +1,12 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+import { CardComponent } from '../../../../shared/components/card/card.component';
 import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
 import { Project } from '../../../../core/services/project.service';
 
 @Component({
   selector: 'app-project-card',
   standalone: true,
-  imports: [NzIconModule, NzPopconfirmModule, PaisePipe],
+  imports: [CardComponent, PaisePipe],
   templateUrl: './project-card.component.html',
   styleUrl: './project-card.component.scss',
 })

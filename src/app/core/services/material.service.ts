@@ -127,19 +127,21 @@ export class MaterialService {
     return (await this.coreDb.query(`${PURCHASE_SQL} ORDER BY m.delivery_date DESC, m.id DESC`)).map(toMaterial);
   }
 
-  async getRecentMaterials(limit: number): Promise<Material[]> {
+  async getRecentMaterials(limit: number, projectId: number | null = null): Promise<Material[]> {
     return (await this.coreDb.query(
-      `${PURCHASE_SQL} ORDER BY m.delivery_date DESC, m.id DESC LIMIT ?`,
-      [limit],
+      `${PURCHASE_SQL} ${projectId === null ? '' : 'WHERE m.project_id = ?'} ORDER BY m.delivery_date DESC, m.id DESC LIMIT ?`,
+      projectId === null ? [limit] : [projectId, limit],
     )).map(toMaterial);
   }
 
   /** Total purchased quantity per material, aggregated in SQL. */
-  async getPurchasedQuantities(): Promise<{ materialId: number; materialName: string; quantityMilli: number }[]> {
+  async getPurchasedQuantities(projectId: number | null = null): Promise<{ materialId: number; materialName: string; quantityMilli: number }[]> {
     const rows = await this.coreDb.query(
       `SELECT m.material_id AS materialId, c.name AS materialName, SUM(m.quantity_milli) AS quantityMilli
        FROM material_purchases m JOIN material_catalog c ON c.id = m.material_id
+       ${projectId === null ? '' : 'WHERE m.project_id = ?'}
        GROUP BY m.material_id, c.name`,
+      projectId === null ? [] : [projectId],
     );
     return rows.map((row: any) => ({
       materialId: Number(row.materialId),

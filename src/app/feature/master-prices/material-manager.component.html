@@ -39,7 +39,8 @@
 
           <div class="flex flex-col gap-3">
             @for (material of prices; track material.id) {
-              <div class="surface-card rounded-2xl p-4 flex flex-col gap-4">
+              <app-card radius="2xl">
+<div class="flex flex-col gap-4">
                 <div class="flex items-end gap-3">
                   <span
                     aria-hidden="true"
@@ -93,12 +94,13 @@
                   </label>
                 </div>
               </div>
+</app-card>
             } @empty {
-              <div class="surface-card rounded-2xl p-6 text-center">
+              <app-card radius="2xl" padding="lg"><div class="text-center">
                 <p class="text-sm text-neutral-400 m-0">
                   No material prices yet. Use Add to create one.
                 </p>
-              </div>
+              </div></app-card>
             }
           </div>
         </section>

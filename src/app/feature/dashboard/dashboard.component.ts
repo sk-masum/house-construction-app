@@ -93,9 +93,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const currentProjectId = this.projectService.activeProjectId$.value;
     const [summary, purchased, recentMaterials, recentTransactions] = await Promise.all([
       this.projectService.getDashboardSummary(currentProjectId),
-      this.materialService.getPurchasedQuantities(),
-      this.materialService.getRecentMaterials(5),
-      this.transactionService.getRecentTransactions(5),
+      this.materialService.getPurchasedQuantities(currentProjectId),
+      this.materialService.getRecentMaterials(5, currentProjectId),
+      this.transactionService.getRecentTransactions(5, currentProjectId),
     ]);
 
     if (currentProjectId !== null) {
@@ -113,8 +113,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.totalEstimatedMaterialCostPaise = this.materialTotalPaise;
     } else {
       this.activeProject = null;
-      this.progressData = [];
-      this.totalEstimatedMaterialCostPaise = 0;
+      this.progressData = this.buildProgressData(await this.projectService.getAllEstimations(), purchased);
+      this.contractorTotalPaise = summary.serviceChargePaise;
+      this.materialTotalPaise = summary.estimatedMaterialPaise;
+      this.contractorPaidPaise = summary.contractorPaidPaise;
+      this.materialPaidPaise = summary.materialPaidPaise;
+      this.totalEstimatedMaterialCostPaise = summary.estimatedMaterialPaise;
       this.totalServiceChargePaise = summary.serviceChargePaise;
     }
 

@@ -1,4 +1,9 @@
-<div class="surface-card p-4 rounded-xl relative">
+<app-card
+  editable
+  deletable
+  (edit)="openDrawerEvent.emit(item)"
+  (delete)="deleteTransactionEvent.emit(item.id!)"
+>
   <div
     class="flex justify-between items-end border-b border-neutral-700 pb-3 mb-3 pr-8"
   >
@@ -37,21 +42,4 @@
       </p>
     </div>
   </div>
-  <div class="absolute top-3 right-2 flex gap-2">
-    <button
-      (click)="openDrawerEvent.emit(item)"
-      class="text-neutral-400 hover:text-blue-400 bg-transparent border-none p-1"
-    >
-      <span nz-icon nzType="edit"></span>
-    </button>
-    <button
-      nz-popconfirm
-      nzPopconfirmTitle="Delete?"
-      nzPopconfirmPlacement="left"
-      (nzOnConfirm)="deleteTransactionEvent.emit(item.id!)"
-      class="text-neutral-400 hover:text-red-400 bg-transparent border-none p-1"
-    >
-      <span nz-icon nzType="delete"></span>
-    </button>
-  </div>
-</div>
+</app-card>

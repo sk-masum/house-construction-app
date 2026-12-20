@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { ProjectSelectorComponent } from '../project-selector/project-selector.component';
 import { MenuComponent } from '../menu/menu.component';
 
@@ -9,4 +9,6 @@ import { MenuComponent } from '../menu/menu.component';
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss',
 })
-export class HeaderComponent {}
+export class HeaderComponent {
+  @Input() hideProjectSelector = false;
+}

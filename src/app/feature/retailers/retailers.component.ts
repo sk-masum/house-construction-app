@@ -1,3 +1,4 @@
+import { CardComponent } from '../../shared/components/card/card.component';
 import { Component, inject } from '@angular/core';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
@@ -9,7 +10,7 @@ import { RetailerService } from '../../core/services/retailer.service';
 @Component({
   selector: 'app-retailers',
   standalone: true,
-  imports: [DirectoryEditorComponent, NzPopconfirmModule, NzSpinModule, PageHeaderComponent, PaisePipe],
+  imports: [CardComponent, DirectoryEditorComponent, NzPopconfirmModule, NzSpinModule, PageHeaderComponent, PaisePipe],
   templateUrl: './retailers.component.html',
 })
 export class RetailersComponent extends DirectoryListing {

@@ -1,4 +1,9 @@
-<div class="surface-card p-4 rounded-xl relative">
+<app-card
+  editable
+  deletable
+  (edit)="openDrawer(item)"
+  (delete)="deleteMaterial(item.id!)"
+>
   <div class="flex justify-between items-start mb-2 pr-12">
     <h3 class="text-lg font-bold text-white m-0 truncate">
       {{
@@ -34,21 +39,4 @@
       </p>
     </div>
   </div>
-  <div class="absolute top-3 right-2 flex gap-0.5">
-    <button
-      (click)="openDrawer(item)"
-      class="text-neutral-400 hover:text-blue-400 bg-transparent border-none p-1"
-    >
-      <span nz-icon nzType="edit"></span>
-    </button>
-    <button
-      nz-popconfirm
-      nzPopconfirmTitle="Delete?"
-      nzPopconfirmPlacement="left"
-      (nzOnConfirm)="deleteMaterial(item.id!)"
-      class="text-neutral-400 hover:text-red-400 bg-transparent border-none p-1"
-    >
-      <span nz-icon nzType="delete"></span>
-    </button>
-  </div>
-</div>
+</app-card>

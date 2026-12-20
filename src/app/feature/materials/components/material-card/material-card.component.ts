@@ -1,8 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { NzButtonModule } from 'ng-zorro-antd/button';
-import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+import { CardComponent } from '../../../../shared/components/card/card.component';
 import { Material } from '../../../../core/services/material.service';
 import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
 
@@ -12,9 +10,7 @@ import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
   imports: [
     DatePipe,
     PaisePipe,
-    NzButtonModule,
-    NzIconModule,
-    NzPopconfirmModule,
+    CardComponent,
   ],
   templateUrl: './material-card.component.html',
   styleUrl: './material-card.component.scss',

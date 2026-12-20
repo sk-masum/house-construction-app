@@ -18,7 +18,7 @@
     <span class="global-loader__spinner"></span>
   </div>
 }
-<app-header></app-header>
+<app-header [hideProjectSelector]="hideProjectSelector()"></app-header>
 <main class="safe-area-view text-neutral-100" [class.without-bottom-dock]="hideBottomDock()">
   <router-outlet></router-outlet>
 </main>
@@ -47,13 +47,6 @@
       slot="icon-transactions"
       nz-icon
       nzType="swap"
-      nzTheme="outline"
-      class="dock-icon"
-    ></span>
-    <span
-      slot="icon-projects"
-      nz-icon
-      nzType="project"
       nzTheme="outline"
       class="dock-icon"
     ></span>

@@ -95,7 +95,11 @@
                     getProgressColor(material.percent).replace('bg-', 'text-')
                   "
                 >
-                  {{ material.percent }}%
+                  @if (material.percent > 100 || isOverPurchased(material)) {
+                    +{{ material.overQty | number: "1.0-3" }}
+                  } @else {
+                    {{ material.percent }}%
+                  }
                 </div>
               </div>
             </div>

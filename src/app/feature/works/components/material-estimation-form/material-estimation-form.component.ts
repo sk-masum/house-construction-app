@@ -2,6 +2,8 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { ProjectEstimation } from '../../../../core/services/project.service';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NzFormModule } from 'ng-zorro-antd/form';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { SelectComponent } from '../../../../shared/components/select/select.component';
 import { TextfieldComponent } from '../../../../shared/components/textfield/textfield.component';
 import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
@@ -15,6 +17,8 @@ import { sum } from '../../../../core/money';
   imports: [
     PaisePipe,
     NzFormModule,
+    NzButtonModule,
+    NzIconModule,
     ReactiveFormsModule,
     SelectComponent,
     TextfieldComponent,

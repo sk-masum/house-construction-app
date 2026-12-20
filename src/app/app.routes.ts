@@ -18,7 +18,7 @@ export const routes: Routes = [
   },
   {
     path: 'master-prices',
-    data: { hideBottomDock: true },
+    data: { hideBottomDock: true, hideProjectSelector: true },
     loadComponent: () =>
       import('./feature/master-prices/material-manager.component').then(
         (m) => m.MaterialManagerComponent,
@@ -33,7 +33,7 @@ export const routes: Routes = [
   },
   {
     path: 'retailers',
-    data: { hideBottomDock: true },
+    data: { hideBottomDock: true, hideProjectSelector: true },
     loadComponent: () =>
       import('./feature/retailers/retailers.component').then(
         (m) => m.RetailersComponent,
@@ -41,7 +41,7 @@ export const routes: Routes = [
   },
   {
     path: 'details/:id',
-    data: { hideBottomDock: true },
+    data: { hideBottomDock: true, hideProjectSelector: true },
     loadComponent: () =>
       import('./feature/retailers/retailer-page.component').then(
         (m) => m.RetailerPageComponent,
@@ -49,7 +49,7 @@ export const routes: Routes = [
   },
   {
     path: 'service-providers',
-    data: { hideBottomDock: true },
+    data: { hideBottomDock: true, hideProjectSelector: true },
     loadComponent: () =>
       import('./feature/service-providers/service-providers.component').then(
         (m) => m.ServiceProvidersComponent,
@@ -57,14 +57,31 @@ export const routes: Routes = [
   },
   {
     path: 'service-providers/details/:id',
-    data: { hideBottomDock: true },
+    data: { hideBottomDock: true, hideProjectSelector: true },
     loadComponent: () =>
       import('./feature/service-providers/provider-detail.component').then(
         (m) => m.ProviderDetailComponent,
       ),
   },
   {
+    path: 'projects/new',
+    data: { hideBottomDock: true, hideProjectSelector: true },
+    loadComponent: () =>
+      import('./feature/works/project-editor.component').then(
+        (m) => m.ProjectEditorComponent,
+      ),
+  },
+  {
+    path: 'projects/:id/edit',
+    data: { hideBottomDock: true, hideProjectSelector: true },
+    loadComponent: () =>
+      import('./feature/works/project-editor.component').then(
+        (m) => m.ProjectEditorComponent,
+      ),
+  },
+  {
     path: 'projects',
+    data: { hideProjectSelector: true, hideBottomDock: true },
     loadComponent: () =>
       import('./feature/works/works.component').then((m) => m.WorksComponent),
   },

@@ -17,7 +17,7 @@
       <p class="text-lg font-semibold text-blue-400 m-0">
         ₹{{ totalMaterialCostPaise | paise: "1.0-0" }}
       </p>
-      @if (activeProject && totalEstimatedMaterialCostPaise > 0) {
+      @if (totalEstimatedMaterialCostPaise > 0) {
         <p
           class="text-[9px] mt-1 m-0 font-medium"
           [ngClass]="

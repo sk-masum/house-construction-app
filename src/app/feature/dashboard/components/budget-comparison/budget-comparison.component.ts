@@ -94,6 +94,17 @@ export class BudgetComparisonComponent implements OnChanges {
     return Math.min(100, (actual / estimated) * 100);
   }
 
+  /** Share of the bar covered by the budget; the rest (if over) is drawn red. */
+  barBaseWidth(item: ComparisonItem): number {
+    return item.actualPaise > item.estimatedPaise
+      ? (item.estimatedPaise / item.actualPaise) * 100
+      : item.percentSpent;
+  }
+
+  barOverWidth(item: ComparisonItem): number {
+    return item.actualPaise > item.estimatedPaise ? 100 - this.barBaseWidth(item) : 0;
+  }
+
   getVarianceColor(variance: number): string {
     if (variance <= 0) return 'text-green-400';
     if (variance <= 10) return 'text-yellow-400';

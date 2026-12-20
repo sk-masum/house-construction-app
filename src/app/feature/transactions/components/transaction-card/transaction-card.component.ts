@@ -1,13 +1,13 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { NzIconModule } from 'ng-zorro-antd/icon';
-import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
+import { CardComponent } from '../../../../shared/components/card/card.component';
 import { PaisePipe } from '../../../../shared/pipes/paise.pipe';
 
 @Component({
   selector: 'app-transaction-card',
   standalone: true,
-  imports: [PaisePipe, DatePipe, NzIconModule, NzPopconfirmModule],
+  imports: [PaisePipe, DatePipe, NzIconModule, CardComponent],
   templateUrl: './transaction-card.component.html',
   styleUrl: './transaction-card.component.scss',
 })

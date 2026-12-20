@@ -90,6 +90,17 @@ function toProject(row: any): Project {
   };
 }
 
+function toDashboardSummary(row: any = {}): DashboardSummary {
+  return {
+    serviceChargePaise: Number(row.service_charge_paise ?? 0),
+    estimatedMaterialPaise: Number(row.estimated_material_paise ?? 0),
+    contractorPaidPaise: Number(row.contractor_paid_paise ?? 0),
+    materialPaidPaise: Number(row.material_paid_paise ?? 0),
+    totalMaterialCostPaise: Number(row.total_material_cost_paise ?? 0),
+    totalTransactionsPaise: Number(row.total_transactions_paise ?? 0),
+  };
+}
+
 function toEstimation(row: any): ProjectEstimation {
   const quantityMilli = Number(row.quantityMilli);
   return {
@@ -141,21 +152,59 @@ export class ProjectService {
 
   /** Reads the dashboard_summary view: one row for a project, or the all-projects row when null. */
   async getDashboardSummary(projectId: number | null): Promise<DashboardSummary> {
+    if (projectId !== null) return this.getProjectDashboardSummary(projectId);
+    return this.getAllProjectsDashboardSummary();
+  }
+
+  // The view's all-projects row leaves estimates and paid amounts at 0, so aggregate them from every project here.
+  private async getAllProjectsDashboardSummary(): Promise<DashboardSummary> {
     const rows = await this.coreDb.query(
-      projectId === null
-        ? 'SELECT * FROM dashboard_summary WHERE project_id IS NULL'
-        : 'SELECT * FROM dashboard_summary WHERE project_id = ?',
-      projectId === null ? [] : [projectId],
+      `SELECT
+         COALESCE((SELECT SUM(total_service_charge_paise) FROM projects), 0) AS service_charge_paise,
+         COALESCE((SELECT SUM(total_cost_paise) FROM project_estimations), 0) AS estimated_material_paise,
+         COALESCE((SELECT SUM(t.amount_paise) FROM transactions t
+                   WHERE t.receiver_party_id IN (SELECT c.party_id FROM contractors c
+                                                 WHERE c.id IN (SELECT contractor_id FROM projects))), 0) AS contractor_paid_paise,
+         COALESCE((SELECT SUM(t.amount_paise) FROM transactions t
+                   WHERE t.receiver_party_id NOT IN (SELECT c.party_id FROM contractors c
+                                                     WHERE c.id IN (SELECT contractor_id FROM projects))), 0) AS material_paid_paise,
+         COALESCE((SELECT SUM(total_price_paise) FROM material_purchases), 0) AS total_material_cost_paise,
+         COALESCE((SELECT SUM(amount_paise) FROM transactions), 0) AS total_transactions_paise`,
     );
-    const row: any = rows[0] ?? {};
-    return {
-      serviceChargePaise: Number(row.service_charge_paise ?? 0),
-      estimatedMaterialPaise: Number(row.estimated_material_paise ?? 0),
-      contractorPaidPaise: Number(row.contractor_paid_paise ?? 0),
-      materialPaidPaise: Number(row.material_paid_paise ?? 0),
-      totalMaterialCostPaise: Number(row.total_material_cost_paise ?? 0),
-      totalTransactionsPaise: Number(row.total_transactions_paise ?? 0),
-    };
+    return toDashboardSummary(rows[0]);
+  }
+
+  async getAllEstimations(): Promise<ProjectEstimation[]> {
+    const rows = await this.coreDb.query(
+      `SELECT e.id AS id, e.project_id AS projectId, e.material_id AS materialId, c.name AS materialName,
+              e.unit_id AS unitId, u.name AS unit, e.quantity_milli AS quantityMilli,
+              e.unit_price_paise AS unitPricePaise, e.total_cost_paise AS totalCostPaise
+       FROM project_estimations e
+       JOIN material_catalog c ON c.id = e.material_id
+       JOIN units u ON u.id = e.unit_id
+       ORDER BY e.id`,
+    );
+    return rows.map(toEstimation);
+  }
+
+  // Scoped to the project's own purchases and transactions; the dashboard_summary view's per-project rows use global totals.
+  private async getProjectDashboardSummary(projectId: number): Promise<DashboardSummary> {
+    const rows = await this.coreDb.query(
+      `SELECT
+         p.total_service_charge_paise AS service_charge_paise,
+         COALESCE((SELECT SUM(e.total_cost_paise) FROM project_estimations e WHERE e.project_id = p.id), 0) AS estimated_material_paise,
+         COALESCE((SELECT SUM(t.amount_paise) FROM transactions t
+                   WHERE t.project_id = p.id
+                     AND t.receiver_party_id = (SELECT c.party_id FROM contractors c WHERE c.id = p.contractor_id)), 0) AS contractor_paid_paise,
+         COALESCE((SELECT SUM(t.amount_paise) FROM transactions t
+                   WHERE t.project_id = p.id
+                     AND t.receiver_party_id <> (SELECT c.party_id FROM contractors c WHERE c.id = p.contractor_id)), 0) AS material_paid_paise,
+         COALESCE((SELECT SUM(m.total_price_paise) FROM material_purchases m WHERE m.project_id = p.id), 0) AS total_material_cost_paise,
+         COALESCE((SELECT SUM(t.amount_paise) FROM transactions t WHERE t.project_id = p.id), 0) AS total_transactions_paise
+       FROM projects p WHERE p.id = ?`,
+      [projectId],
+    );
+    return toDashboardSummary(rows[0]);
   }
 
   async addProject(project: ProjectInput): Promise<number> {

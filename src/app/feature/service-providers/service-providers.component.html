@@ -21,7 +21,7 @@
   } @else {
     <div class="flex flex-col gap-3 pb-10">
       @for (entry of entries; track entry.id) {
-        <article class="surface-card rounded-2xl overflow-hidden">
+        <app-card radius="2xl" padding="none" [clip]="true">
           <button
             type="button"
             class="w-full text-left bg-transparent border-0 p-4 cursor-pointer rounded-t-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 focus-visible:outline-offset-[-3px]"
@@ -76,7 +76,7 @@
               >Delete</button>
             </div>
           </div>
-        </article>
+        </app-card>
       } @empty {
         <div class="text-center text-neutral-500 mt-10"><p>No service providers added yet.</p></div>
       }

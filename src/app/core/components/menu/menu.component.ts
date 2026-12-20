@@ -45,6 +45,12 @@ export class MenuComponent {
         disabled: isBusy,
       },
       {
+        id: 'projects',
+        label: 'Projects',
+        description: 'Project works & estimates',
+        disabled: isBusy,
+      },
+      {
         id: 'materials',
         label: 'Master Prices',
         description: 'Materials & default prices',
@@ -75,6 +81,9 @@ export class MenuComponent {
     switch (event.detail.id) {
       case 'dashboard':
         void this.router.navigateByUrl('/dashboard');
+        break;
+      case 'projects':
+        void this.router.navigateByUrl('/projects');
         break;
       case 'materials':
         void this.router.navigateByUrl('/master-prices');
